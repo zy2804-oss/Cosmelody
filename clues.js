@@ -1,0 +1,40 @@
+/* Collections: themes the universe finds by itself.
+   A Theme is made by the visitor. A Collection is noticed here, and only becomes a Theme once the visitor confirms it.
+   It needs at least five different stars, and each of them has to show its reason: the visitor's own words first, then a fact.
+   People and works already have stars of their own, so they never become the subject of a collection. */
+const Clues = (() => {
+  const LEAST = 5, norm = s => Mind.norm(s);
+  /* what a work is about when neither the note nor the credits say so */
+  const SCENES = {chung:{dance:'Faye dances to California Dreamin’ behind the counter'},after:{dance:'The last dance is cut with strobe light',decade:['1990','Set in the late 1990s']},mood:{decade:['1960','Set in 1960s Hong Kong']}};
+  const PLACES = 'Beijing|北京;Shanghai|上海;Hong Kong|香港;Taipei|台北|臺北;Dalian|大连|大連;Chengdu|成都;Guangzhou|广州;Shenzhen|深圳;Hangzhou|杭州;Nanjing|南京;Qinghai|青海;Yunnan|云南;Tibet|西藏;Singapore|新加坡;Tokyo|东京|東京;Kyoto|京都;Osaka|大阪;Seoul|首尔|서울;Busan|釜山;Bangkok|曼谷;New York|纽约|紐約;Los Angeles|洛杉矶;San Francisco|旧金山;Chicago|芝加哥;London|伦敦|倫敦;Edinburgh|爱丁堡;Durham|杜伦;Paris|巴黎;Berlin|柏林;Rome|罗马;Lisbon|里斯本;Barcelona|巴塞罗那;Helsinki|赫尔辛基;Istanbul|伊斯坦布尔'.split(';').map(l => l.split('|'));
+  const MOODS = [['Happiness',/\bhapp(?:y|iness|ily)\b|\bjoy\w*|\blaugh\w*|\bplayful\b|开心|快乐|幸福|高兴/i],['Nostalgia',/\bnostalgi\w*|\bi (?:still )?remember\b|\bbrings? (?:me )?back\b|\bin my memory\b|\bchildhood\b|\bback then\b|怀旧|怀念|想起|小时候|回忆/i],['Solitude',/\balone\b|\blonel\w*|\bsolitude\b|\bby myself\b|孤独|寂寞|一个人/i],['Melancholy',/\bmelanchol\w*|\bsad(?:ness)?\b|\bbittersweet\b|\bcry(?:ing)?\b|\btears?\b|忧伤|难过|悲伤|眼泪/i],['Calm',/\bcalm\w*|\bquiet\w*|\bpeaceful\b|\bgentle\b|\bstill(?:ness)\b|安静|平静|温柔/i],['Longing',/\bmiss(?:ed|ing)? (?:you|him|her|them|home)\b|\blonging\b|\byearn\w*|想念|思念/i],['Hope',/\bhope\w*|希望/i],['Dreaming',/\bdream(?:ing|y|s|t|ed|like)?\b(?! lover| pop)|做梦|梦|夢/i],['Courage',/\bbrave\w*|\bcourage\w*|\bfearless\b|勇敢|勇气/i]];
+  const SITES = [['On the Dance Floor',/\bdanc\w*|\bsway\w*|跳舞|舞池/i,'dance'],['Rainy Days',/\brain(?:y|ing|s|ed)?\b|\bdrizzle\b|下雨|雨/i],['Late Nights',/\blate[- ]night\b|\bnights?\b|\bmidnight\b|\b[2-4] ?am\b|深夜|夜晚|夜里/i],['Wandering',/\bwander\w*|\bwalk(?:ed|ing|s)?\b|\bstroll\w*|散步|闲逛/i],['Golden Light',/\bgolden\b|\bsunsets?\b|\bsunlight\b|夕阳|日落|阳光/i],['On the Road',/\bdriv(?:e|es|ing)\b|\bhighway\b|\bon the (?:bus|train|road)\b|开车|火车|公路/i],['By the Sea',/\bsea\b|\bocean\b|\bbeach\b|\bwaves\b|海边|大海/i],['Summer',/\bsummers?\b|夏天/i],['Autumn',/\bautumn\b|\bthe fall of\b|秋/i],['Winter',/\bwinter\b|\bsnow\w*|冬天|雪/i],['Spring',/\bspring(?:time)?\b|春天/i],['The Kitchen Table',/\bkitchen\b|\bdinner\b|\bcooking\b|厨房|做饭/i]];
+  /* the piece of her own sentence that holds the word, or the part of it that says enough */
+  const own = (id,re) => { const note = Store.s.stars[id].note, m = note.match(re); if (m) { const ks = Mind.words(id), k = ks.find(x => m.index >= x.at && m.index < x.at+x.len); let q = (k && /\s|[㐀-鿿]/.test(note.substr(k.at,k.len)) ? note.substr(k.at,k.len) : /[㐀-鿿]/.test(m[0]) ? m[0] : DJ.around(note,m.index)).replace(/^[“"(\s]+|[”"),;:.\s]+$/g,''); return {quote:q}; }
+    const w = Store.work(id); if (w.cat === 'Themes' && !String(w.genre).includes('collection')) { const t = [w.title,w.by].find(x => re.test(x)); if (t) return {quote:t}; } const l = Store.near(id).find(l => l.k === 'mine' && re.test(l.why)); return l ? {quote:l.why} : null; };
+  const fact = say => say ? {say} : null;
+  const field = (w,re) => { for (const k of ['Made in','Born','Setting','When']) { const v = (w.more || {})[k]; if (v && re.test(v)) return k === 'Made in' ? 'Made in ' + v : k === 'Born' ? 'Born in ' + v.replace(/^\d{4},\s*/,'') : v; } return ''; };
+  const line = {Place:n => 'The same place runs through ' + n + ' things you kept.',Time:n => cap(n) + ' things you kept belong to the same years.',Mood:n => 'You came back to this feeling in ' + n + ' places.',Scene:n => 'The same scene returns in ' + n + ' things you kept.',Sound:n => cap(n) + ' things you kept share this sound.',Words:n => 'The same words come back in ' + n + ' of your notes.',Experience:n => cap(n) + ' things you kept belong to the same part of your life.'};
+
+  function all() {
+    const S = Store.s, made = new Set(S.kept.map(k => k.star)), ids = Store.ids().filter(id => !made.has(id)), out = [], put = (id,type,title,test) => { const why = {}; for (const i of ids) { const e = test(i,Store.work(i)); if (e) why[i] = e; } out.push({id,type,title,why}); };
+    PLACES.forEach(p => { const re = new RegExp(p.map(x => /[a-z]/i.test(x) ? '\\b' + x + '\\b' : x).join('|'),'i'); put('place-' + norm(p[0]),'Place',p[0],(i,w) => own(i,re) || fact(field(w,re))); });
+    new Set(ids.flatMap(i => [Store.work(i).year,((SCENES[i] || {}).decade || [])[0]]).filter(Boolean).map(y => String(y).slice(0,3)).filter(d => d !== String(new Date().getFullYear()).slice(0,3) /* being recent is not a theme */)).forEach(d => put('time-' + d + '0','Time','The ' + d + '0s',(i,w) => String(w.year).startsWith(d) ? fact('From ' + w.year) : ((SCENES[i] || {}).decade || [''])[0].startsWith(d) ? fact(SCENES[i].decade[1]) : own(i,new RegExp('\\b(?:' + d + '\\d|the ' + d.slice(2) + '0s)','i'))));
+    MOODS.forEach(([t,re]) => put('mood-' + norm(t),'Mood',t,i => own(i,re))); SITES.forEach(([t,re,k]) => put('scene-' + norm(t),'Scene',t,i => own(i,re) || fact((SCENES[i] || {})[k])));
+    const sounds = new Map(); ids.forEach(i => { const w = Store.work(i), s = S.stars[i]; if (w.cat === 'Music') [...w.genre.filter(g => !s.gDrop.includes(g)),...s.gAdd].forEach(g => sounds.set(norm(g),g)); }); sounds.forEach((g,k) => put('sound-' + k,'Sound',g,(i,w) => w.cat === 'Music' && [...w.genre,...S.stars[i].gAdd].some(x => norm(x) === k && !S.stars[i].gDrop.includes(x)) ? fact(g) : own(i,new RegExp('\\b' + g.replace(/[^\p{L}\p{N} ]/gu,'.') + '\\b','i'))));
+    /* words of her own that no list could foresee. A name is not a theme. */
+    const said = new Map(); ids.forEach(i => Mind.words(i).forEach(k => { const key = norm(k.label); if (key.length > 1 && !/^\p{Lu}/u.test(k.label)) (said.get(key) || said.set(key,{t:k.label,why:{}}).get(key)).why[i] = {quote:S.stars[i].note.substr(k.at,k.len)}; })); said.forEach((x,k) => out.push({id:'word-' + k,type:'Words',title:cap(x.t),why:x.why}));
+    (S.found || []).forEach(f => out.push({...f,why:Object.fromEntries(Object.entries(f.why).filter(([i,e]) => ids.includes(i) && (!e.quote || S.stars[i].note.includes(e.quote))))}));
+    return out;
+  }
+  const taken = title => { const k = norm(title); return Store.ids().some(id => { const w = Store.work(id); return norm(w.title) === k; }) || Object.values(WORKS).some(w => (w.kind === 'Person' || w.cat === 'Screen') && norm(w.title) === k); };
+  /* potential collections: five or more, not yet confirmed or let go, no two saying the same thing */
+  function ready() {
+    const S = Store.s, out = []; const list = all().map(c => ({...c,n:Object.keys(c.why).length})).filter(c => c.n >= LEAST && !S.letgo.includes(c.id) && !S.kept.some(k => k.id === c.id) && !taken(c.title)), mine = c => Object.values(c.why).filter(e => e.quote).length;
+    list.sort((a,b) => mine(b)/b.n-mine(a)/a.n || b.n-a.n); for (const c of list) { const same = out.some(o => { const n = Object.keys(c.why).filter(i => o.why[i]).length; return n/Math.min(c.n,o.n) >= .8; }); if (!same) out.push(c); }
+    return out.slice(0,8).map(c => { const e = (S.edits || {})[c.id] || {}, why = {...c.why}; (e.drop || []).forEach(i => delete why[i]); (e.add || []).forEach(i => Store.has(i) && (why[i] = why[i] || {mine:true})); const ids = Object.keys(why); return {...c,title:e.title || c.title,was:c.title,why,ids,line:c.say || line[c.type](word(ids.length))}; });
+  }
+  const because = e => !e ? '' : e.quote ? 'You wrote “' + e.quote + '”' : e.mine ? 'Added by me' : e.say;
+  const edit = (id,change) => { const all = Store.s.edits = Store.s.edits || {}, e = all[id] = all[id] || {drop:[],add:[]}; change(e); Store.save(); };
+  return {ready,because,edit,LEAST,taken};
+})();

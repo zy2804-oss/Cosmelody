@@ -1,137 +1,114 @@
-/* Public catalog; personal notes and saved stars live separately in localStorage. */
-window.UNIVERSE_DATA = {
-artworks: [
-['chungking','Chungking Express','Film','Wong Kar-wai','1994',['city','dreamy','nostalgic'],'Two stories of fleeting encounters in Hong Kong.'],
-['faye','Faye Wong','Artist','Singer & actor','',['dreamy','city'],'A voice that moves between Cantopop and dream pop.'],
-['random','Random Thoughts','Album','Faye Wong','1994',['dreamy','alternative'],'A meeting of alternative pop and Cantonese song.'],
-['dreamlover','夢中人 · Dream Lover','Song','Faye Wong','1994',['dreamy','walking','city','happy'],'An invitation to get lost in the city.'],
-['dreams','Dreams','Song','The Cranberries','1992',['dreamy','happy','energetic','walking'],'Bright guitars and an open-hearted rush.'],
-['california','California Dreamin’','Song','The Mamas & the Papas','1965',['nostalgic','city','walking'],'A daydream of somewhere warmer.'],
-['wong','Wong Kar-wai','Artist','Film director','',['city','cinematic','romantic'],'Stories told through color, music, and missed encounters.'],
-['norwegian','Norwegian Wood','Book','Haruki Murakami','1987',['nostalgic','lonely','reading'],'A novel of memory, love, and loss.'],
-['beatleswood','Norwegian Wood (This Bird Has Flown)','Song','The Beatles','1965',['calm','nostalgic','acoustic','reading'],'A small, enigmatic story in acoustic color.'],
-['murakami','Haruki Murakami','Artist','Novelist','',['nostalgic','lonely'],'Fiction shaped by memory and musical echoes.'],
-['mood','In the Mood for Love','Film','Wong Kar-wai','2000',['romantic','cinematic','rain'],'An intimate study of longing and restraint.'],
-['yumeji','Yumeji’s Theme','Song','Shigeru Umebayashi','1991',['romantic','cinematic','rain','lonely'],'A waltz that seems to hold time still.'],
-['space','Space Song','Song','Beach House','2015',['dreamy','night','lonely'],'A slow drift through dream pop.'],
-['pink','Pink Moon','Song','Nick Drake','1972',['calm','night','lonely','acoustic'],'An intimate voice, a guitar, a passing moon.'],
-['clair','Clair de lune','Song','Claude Debussy','1905',['calm','night','rain','instrumental','focus','reading'],'Piano music with the softness of moonlight.'],
-['lawrence','Merry Christmas Mr. Lawrence','Song','Ryuichi Sakamoto','1983',['cinematic','calm','instrumental','nostalgic','focus'],'A lyrical meeting of tenderness and tension.'],
-['nina','Feeling Good','Song','Nina Simone','1965',['happy','energetic','walking'],'A powerful performance full of possibility.'],
-['teardrop','Teardrop','Song','Massive Attack','1998',['night','rain','city','focus'],'A heartbeat beneath a suspended voice.'],
-['cherry','Depression Cherry','Album','Beach House','2015',['dreamy','night'],'An enveloping world of hazy guitars and synths.']
-].map(([id,title,type,creator,year,tags,description])=>({id,title,type,creator,year,tags,description})),
-relationships: [
-['chungking','dreamlover','Soundtrack','Faye Wong’s Dream Lover is featured in the film.','documented','https://www.criterion.com/current/posts/6640-a-cantopop-dream-girl-s-first-film-reverie'],
-['chungking','california','Soundtrack','California Dreamin’ recurs in the film.','documented','https://www.bfi.org.uk/features/wong-kar-wai-music-soundtracks'],
-['dreamlover','dreams','Original version','Dream Lover is a Cantonese cover of Dreams.','documented','https://www.criterion.com/current/posts/6640-a-cantopop-dream-girl-s-first-film-reverie'],
-['chungking','wong','Director','Directed by Wong Kar-wai.','documented','https://www.bfi.org.uk/features/wong-kar-wai-music-soundtracks'],
-['chungking','faye','Cast','Faye Wong plays Faye in the film.','documented','https://www.criterion.com/current/posts/6640-a-cantopop-dream-girl-s-first-film-reverie'],
-['dreamlover','faye','Performer','Performed by Faye Wong.','documented','https://www.criterion.com/current/posts/6640-a-cantopop-dream-girl-s-first-film-reverie'],
-['dreamlover','random','Album','Dream Lover appears on Random Thoughts.','documented','https://en.wikipedia.org/wiki/Chungking_Express'],
-['norwegian','beatleswood','Music reference','The novel takes its name from the Beatles song.','documented','https://en.wikipedia.org/wiki/Norwegian_Wood_(novel)'],
-['norwegian','murakami','Author','Written by Haruki Murakami.','documented','https://en.wikipedia.org/wiki/Norwegian_Wood_(novel)'],
-['wong','mood','Filmography','Another film directed by Wong Kar-wai.','documented','https://www.bfi.org.uk/features/wong-kar-wai-music-soundtracks'],
-['mood','yumeji','Soundtrack','This piece, originally written for Yumeji, is used in In the Mood for Love.','documented','https://www.abc.net.au/listen/programs/screen-sounds/screen-sounds/13283194'],
-['space','cherry','Album','Space Song is a track on Depression Cherry.','documented','https://beachhouse.bandcamp.com/album/depression-cherry'],
-['chungking','norwegian','Urban solitude','A curator’s association through longing and emotional distance.','interpretive',''],
-['yumeji','lawrence','Cinematic atmosphere','A curator’s association through lyrical, cinematic melancholy.','interpretive',''],
-['space','clair','After dark','A curator’s association through a feeling of quiet suspension.','interpretive','']
-].map(([from,to,label,description,kind,source],i)=>({id:'r'+i,from,to,label,description,kind,source})),
-seed:['chungking','dreamlover','faye','norwegian','mood','space','pink','random']
+/* my universe: the works, how they relate, and the stars the demo opens with.
+   Everything a visitor changes lives in their own browser, not here. */
+const ART = id => ARTWORK[id] ? 'artwork/' + ARTWORK[id][0] : '';
+
+/* id: title, by, year, kind, category, genre, feelings, details, outside link, one line */
+const WORKS = {
+  dream:['Dream Lover','Faye Wong','1994','Song','Music',['Cantopop','Alternative rock'],'dreamy walking city happy',{Lyrics:'周禮茂',Music:'Dolores O’Riordan, Noel Hogan',Album:'Random Thoughts 胡思亂想',Label:'Cinepoly'},['Spotify','https://open.spotify.com/track/0T15exEGIIFqUaqr0LQCca'],'A Cantonese cover of Dreams by The Cranberries. It plays in Chungking Express.'],
+  faye:['Faye Wong','Singer and actor','','Person','People',['Cantopop','Mandopop'],'dreamy city',{'Also known as':'王菲, Shirley Wong',Born:'1969, Beijing','Known for':'Singing, acting'},['Spotify','https://open.spotify.com/artist/3df3XLKuqTQ6iOSmi0K3Wp'],'A person’s page gathers what I already keep of theirs.'],
+  chung:['Chungking Express','Wong Kar-wai','1994','Film','Screen',['Romance','Drama'],'city dreamy nostalgic',{'Director, writer':'Wong Kar-wai',Cast:'Brigitte Lin, Takeshi Kaneshiro, Tony Leung, Faye Wong',Camera:'Christopher Doyle, Andrew Lau',Score:'Frankie Chan, Roel A. García','Songs in it':'California Dreamin’, Dream Lover',Studio:'Jet Tone','Made in':'Hong Kong'},['Criterion','https://www.criterion.com/films/226-chungking-express'],'Two stories of passing strangers in Hong Kong.'],
+  nine:['Another 9 Days','Vegyn, Ethan P. Flynn','','Song','Music',['Electronic'],'dreamy rain energetic',{Album:'The Road To Hell Is Paved With Good Intentions'},['Spotify','https://open.spotify.com/album/6geXPbIGVA3lSoA9CrQGhR'],''],
+  happy:['Happy Melancholy','A feeling I named','','Theme','Themes',['A feeling'],'dreamy nostalgic',{},null,'My phrase for music that holds brightness and melancholy together.'],
+  grrl:['GRRL’S GRRL','SAILORR','','Song','Music',['R&B'],'happy dreamy',{Album:'From Florida’s Finest'},['Apple Music','https://music.apple.com/us/song/1889635442'],''],
+  smoke:['又見炊煙','Faye Wong','1995','Song','Music',['Mandopop'],'nostalgic calm',{Album:'菲靡靡之音'},['Spotify','https://open.spotify.com/album/57NgpkHRpu570AWChaGXZF'],''],
+  beijing:['Beijing','A place I walked through','','Theme','Themes',['A place'],'city',{When:'Late autumn'},null,'Only my own words here. Nothing is looked up.'],
+  dalian:['Dalian','A place I was happy in','','Theme','Themes',['A place'],'city happy',{},null,'Only my own words here. Nothing is looked up.'],
+  cactus:['CACTUS','LÜCY','','Song','Music',[],'happy nostalgic',{Album:'LÜCY'},['Spotify','https://open.spotify.com/album/1Eq1IRbDhCLWfjbp0pNQ1p'],''],
+  under:['Under Pressure','Queen and David Bowie','1981','Song','Music',['Rock'],'cinematic nostalgic',{Album:'Hot Space'},['Spotify','https://open.spotify.com/track/11IzgLRXV7Cgek3tEgGgjw'],'It plays in the last dance of Aftersun.'],
+  after:['Aftersun','Charlotte Wells','2022','Film','Screen',['Drama'],'cinematic nostalgic',{'Director, writer':'Charlotte Wells',Cast:'Paul Mescal, Frankie Corio','Songs in it':'Under Pressure'},['A24','https://a24films.com/films/aftersun'],'A daughter looks back at a holiday with her father.'],
+  a24:['A24 Music','A24','','Label','Screen',['Film music'],'cinematic',{'Made by':'A24'},['A24 Music','https://music.a24films.com/'],'A label for film music, and a way to find more of it.'],
+  june:['六月茉莉','Traditional Taiwanese folk song','','Song','Music',['Folk'],'nostalgic calm',{},null,'A traditional song with many recordings.'],
+  crystal:['Crystal Boys','Pai Hsien-yung','1983','Book','Books',['Novel'],'nostalgic',{'Original title':'孽子',Language:'Chinese',Translator:'Howard Goldblatt','Music in it':'六月茉莉'},['Open Library','https://openlibrary.org/search?q=Crystal+Boys+Pai+Hsien-yung'],''],
+
+  dreams:['Dreams','The Cranberries','1992','Song','Music',['Alternative rock','Dream pop'],'dreamy happy energetic walking',{Lyrics:'Dolores O’Riordan',Music:'Noel Hogan, Dolores O’Riordan',Producer:'Stephen Street',Album:'Everybody Else Is Doing It, So Why Can’t We?',Label:'Island'},['Spotify','https://open.spotify.com/track/2tosLyJ1ESL7Y79tOJIw8o'],''],
+  calif:['California Dreamin’','The Mamas & the Papas','1965','Song','Music',['Folk rock'],'nostalgic city walking',{Lyrics:'John Phillips, Michelle Phillips',Music:'John Phillips, Michelle Phillips',Producer:'Lou Adler',Label:'Dunhill'},null,'It keeps playing in Chungking Express.'],
+  nwsong:['Norwegian Wood','The Beatles','1965','Song','Music',['Folk rock'],'calm nostalgic',{Lyrics:'John Lennon, Paul McCartney',Music:'John Lennon, Paul McCartney',Producer:'George Martin',Album:'Rubber Soul',Label:'Parlophone'},null,''],
+  nwbook:['Norwegian Wood','Haruki Murakami','1987','Book','Books',['Novel'],'nostalgic lonely',{'Original title':'ノルウェイの森',Language:'Japanese',Publisher:'Kodansha','Music in it':'Norwegian Wood, The Beatles'},null,'A novel of memory, love and loss.'],
+  murakami:['Haruki Murakami','Novelist','','Person','People',['Fiction'],'nostalgic lonely',{'Known for':'Novels, short stories'},null,''],
+  mood:['In the Mood for Love','Wong Kar-wai','2000','Film','Screen',['Drama','Romance'],'romantic cinematic rain',{'Director, writer':'Wong Kar-wai',Cast:'Maggie Cheung, Tony Leung','Songs in it':'Yumeji’s Theme','Made in':'Hong Kong'},null,'An intimate study of longing and restraint.'],
+  wong:['Wong Kar-wai','Film director','','Person','People',['Film'],'city cinematic romantic',{'Known for':'Directing, writing'},null,''],
+  random:['Random Thoughts','Faye Wong','1994','Album','Music',['Cantopop','Alternative rock'],'dreamy',{Label:'Cinepoly'},null,''],
+  yumeji:['Yumeji’s Theme','Shigeru Umebayashi','1991','Song','Music',['Film score'],'romantic cinematic rain lonely',{Music:'Shigeru Umebayashi'},null,'A waltz that seems to hold time still.'],
+  space:['Space Song','Beach House','2015','Song','Music',['Dream pop'],'dreamy night lonely',{Album:'Depression Cherry'},null,''],
+  cherry:['Depression Cherry','Beach House','2015','Album','Music',['Dream pop'],'dreamy night',{},null,''],
+  pink:['Pink Moon','Nick Drake','1972','Song','Music',['Folk'],'calm night lonely',{Album:'Pink Moon'},null,''],
+  clair:['Clair de lune','Claude Debussy','1905','Song','Music',['Classical'],'calm night rain focus',{Music:'Claude Debussy'},null,''],
+  lawrence:['Merry Christmas Mr. Lawrence','Ryuichi Sakamoto','1983','Song','Music',['Film score'],'cinematic calm nostalgic focus',{Music:'Ryuichi Sakamoto'},null,''],
+  nina:['Feeling Good','Nina Simone','1965','Song','Music',['Jazz'],'happy energetic walking',{},null,''],
+  teardrop:['Teardrop','Massive Attack','1998','Song','Music',['Trip hop'],'night rain city focus',{Album:'Mezzanine'},null,''],
+  gta:['GTA Online','Rockstar Games','2013','Game','Games',['Action adventure'],'energetic night city',{Developer:'Rockstar North',Publisher:'Rockstar Games',Platforms:'PlayStation, Xbox, PC','Music in it':'K.U.L.T. 99.1 FM'},['Official site','https://www.rockstargames.com/gta-online'],'Radio stations are part of driving through Los Santos.'],
+  kult:['K.U.L.T. 99.1 FM','Julian Casablancas','2020','Radio','Music',['In-game radio'],'energetic night',{},null,'A radio station inside GTA Online.']
 };
+for (const id in WORKS) {
+  const [title,by,year,kind,cat,genre,tags,more,out,line] = WORKS[id];
+  WORKS[id] = {id,title,by,year,kind,cat,genre,tags:tags.split(' '),more,out,line,img:id === 'happy' ? '' : ART(id)};
+}
+/* where a square crop should look */
+Object.entries({after:'50% 62%',chung:'62% 50%',crystal:'50% 30%',dalian:'22% 50%',faye:'52% 50%',gta:'50% 50%'}).forEach(([id,p]) => WORKS[id].pos = p);
 
-// Seven visible families: music (songs/albums), film, books, people, cities,
-// genres, and themes/atmospheres. Keyword associations are interpretive.
-(() => {
- const d=window.UNIVERSE_DATA;
- const keywords=[
- ['hongkong','Hong Kong','City','A city to explore through cinema, music, and your own memories.'],
- ['tokyo','Tokyo','City','A place to collect impressions of literature, sound, and city life.'],
- ['dreampop','Dream pop','Genre','Atmospheric pop built around texture, hazy voices, and immersive sound.'],
- ['folk','Folk','Genre','A broad musical tradition centered on songs, storytelling, and acoustic textures.'],
- ['jazz','Jazz','Genre','A broad family of musical practices shaped by improvisation and rhythmic interplay.']
- ];
- keywords.forEach(([id,title,type,description])=>d.artworks.push({id,title,type,description,creator:'',tags:[]}));
- const tagNames={city:'Urban life',dreamy:'Dreamlike',nostalgic:'Nostalgia',lonely:'Solitude',romantic:'Romance',night:'After dark',calm:'Stillness',walking:'Wandering',happy:'Joy',energetic:'Energy',cinematic:'Cinematic',rain:'Rain',focus:'Focus',reading:'Reading',instrumental:'Without words',acoustic:'Acoustic',alternative:'Alternative'};
- [...new Set(d.artworks.flatMap(a=>a.tags))].forEach(tag=>d.artworks.push({id:'tag:'+tag,title:tagNames[tag]||tag,type:'Theme',creator:'',tags:[tag],description:'An interpretive thread through works that evoke '+(tagNames[tag]||tag).toLowerCase()+'. Your associations may be different.'}));
- d.keywordLinks=[['chungking','hongkong'],['mood','hongkong'],['norwegian','tokyo'],['faye','dreampop'],['space','dreampop'],['pink','folk'],['nina','jazz']].map(([from,to])=>({from,to,kind:'interpretive',description:'A curator-selected cultural discovery route; not a claim of origin or genre classification.'}));
- // Theme stars can lead back to works carrying that theme.
- d.artworks.filter(a=>!a.id.startsWith('tag:')).forEach(a=>a.tags.forEach(tag=>d.keywordLinks.push({from:a.id,to:'tag:'+tag,kind:'interpretive',description:'A subjective association through atmosphere or theme.'})));
-})();
+/* what each kind of star is asked about, and which details it has room for */
+const FIELDS = {
+  Music:['Lyrics','Music','Producer','Album','Label'],
+  Screen:['Director, writer','Cast','Camera','Score','Songs in it','Studio','Length','Made in'],
+  Books:['Original title','Language','Translator','Publisher','Music in it'],
+  People:['Also known as','Born','Known for'],
+  Games:['Developer','Publisher','Platforms','Music in it','Hours I spent'],
+  Themes:['When','My words for it']
+};
+const ASK = {
+  Music:['Where does this song take you?','Who were you with when you first heard it?','What was the weather like?','When do you reach for it?'],
+  Screen:['Which scene stayed with you?','Who did you watch it with?','What was playing when it ended?'],
+  Books:['Which line did you keep?','Where were you reading it?','Who would you lend it to?'],
+  People:['When did you first meet their work?','What do they make you want to make?','If you could keep only one thing of theirs?'],
+  Games:['Which place in it do you go back to?','Who do you play it with?','What do you hear when you think of it?'],
+  Themes:['What does it feel like?','What does it sound like?','When did you last feel it?']
+};
+const CATS = ['Music','Screen','Books','People','Games','Themes'];
 
-(() => {
-  const {artworks, relationships} = window.UNIVERSE_DATA;
-  const film = artworks.find(work => work.id === 'chungking');
-  Object.assign(film, {
-    aliases: ['重庆森林', '重慶森林'],
-    image: 'https://images.criterion.com/films/2e4a085f40d596d24e8d171a92bc2567/8BbreVEmhjgBpsnjSy0hb0d2rUp0Ic_large.jpg',
-    source: 'https://www.criterion.com/films/226-chungking-express',
-    credits: {
-      Director: 'Wong Kar-wai',
-      Cast: 'Brigitte Lin, Tony Leung Chiu-wai, Faye Wong, Takeshi Kaneshiro',
-      'Original score (selected credits)': 'Frankie Chan, Roel A. García',
-      'Featured songs': '夢中人 (Faye Wong), California Dreamin’ (The Mamas & the Papas)'
-    }
-  });
-  Object.assign(artworks.find(work => work.id === 'dreamlover'), {
-    aliases: ['梦中人', '夢中人', 'Dream Person'],
-    spotify: 'https://open.spotify.com/track/0T15exEGIIFqUaqr0LQCca'
-  });
-  artworks.find(work => work.id === 'dreams').spotify = 'https://open.spotify.com/track/2tosLyJ1ESL7Y79tOJIw8o';
-  artworks.push(
-    {id:'gta-online', title:'Grand Theft Auto Online', type:'Game', creator:'Rockstar Games', tags:[], aliases:['GTA'], source:'https://www.rockstargames.com/gta-online', description:'A game world where radio stations and DJ sets are part of exploring Los Santos.'},
-    {id:'kult-fm', title:'K.U.L.T. 99.1 FM', type:'Source', creator:'Julian Casablancas', tags:[], source:'https://ir.take2games.com/node/27316/pdf', description:'An in-game radio station introduced in The Cayo Perico Heist update.'},
-    {id:'a24-music', title:'A24 Music', type:'Source', creator:'A24', tags:[], source:'https://music.a24films.com/', description:'A music discovery source with soundtrack releases and artist-curated selections.'},
-    {id:'wip-hooversound', title:'Carhartt WIP Radio — Hooversound', type:'Source', creator:'Sherelle & Naina', tags:['energetic'], source:'https://www.carhartt-wip.com/en-gb/e/label-feature-hooversound', description:'A mix and interview spotlighting the London label and its roster.'}
-  );
-  relationships.push({from:'gta-online',to:'kult-fm',label:'In-game radio',kind:'documented',source:'https://ir.take2games.com/node/27316/pdf',description:'Rockstar introduced K.U.L.T. 99.1 FM in the Cayo Perico Heist update.'});
-})();
+/* how works lead to one another: [from, to, one sentence, is it a fact] */
+const RELATED = [
+  ['dream','dreams','Dream Lover is a Cantonese cover of this song.',1],
+  ['dream','random','Dream Lover is on this album.',1],
+  ['chung','calif','It keeps playing in Chungking Express.',1],
+  ['chung','wong','Wong Kar-wai wrote and directed Chungking Express.',1],
+  ['chung','nwbook','Both are about longing in a big city.',0],
+  ['nwbook','nwsong','The novel took its name from this song.',1],
+  ['nwbook','murakami','Haruki Murakami wrote Norwegian Wood.',1],
+  ['wong','mood','Wong Kar-wai made this one six years later.',1],
+  ['mood','yumeji','This waltz returns all through the film.',1],
+  ['yumeji','lawrence','Two film themes that hold their breath.',0],
+  ['dreams','space','Both drift through dream pop.',0],
+  ['space','cherry','Space Song is on this album.',1],
+  ['space','clair','Both feel like the room after everyone has left.',0],
+  ['space','pink','Two songs for the middle of the night.',0],
+  ['teardrop','space','Both float over a slow pulse.',0],
+  ['lawrence','clair','Piano that leaves a lot of air.',0],
+  ['gta','kult','This station plays inside the game.',1],
+  ['a24','mood','Another film people find through its music.',0],
+  ['under','nina','Both build up until they let go.',0],
+  ['grrl','nina','The same kind of confidence, sixty years apart.',0],
+  ['june','pink','A quiet voice close to your ear.',0]
+];
 
-// The seven journal entries at the center of the demo, with their supplied memories.
-(() => {
-  const d = window.UNIVERSE_DATA;
-  Object.assign(d.artworks.find(work => work.id === 'dreamlover'), {title:'Dream Lover', aliases:['梦中人','夢中人','Dream Person']});
-  const works = [
-    {id:'another-nine-days',title:'Another 9 Days',creator:'Vegyn, Ethan P. Flynn',tags:['dreamy','rain','energetic'],source:'https://open.spotify.com/album/6geXPbIGVA3lSoA9CrQGhR',description:'From The Road To Hell Is Paved With Good Intentions.'},
-    {id:'grrls-grrl',title:"GRRL'S GRRL",creator:'SAILORR',tags:['happy','dreamy'],source:'https://music.apple.com/us/song/1889635442',description:"From FROM FLORIDA’S FINEST."},
-    {id:'cactus-lucy',title:'CACTUS',creator:'LÜCY',tags:['happy','nostalgic'],source:'https://open.spotify.com/album/1Eq1IRbDhCLWfjbp0pNQ1p',description:'A track from LÜCY’s self-titled album.'},
-    {id:'you-jian-chui-yan',title:'又見炊煙',aliases:['又见炊烟','You Jian Chui Yan'],creator:'Faye Wong',year:'1995',tags:['nostalgic','calm'],source:'https://open.spotify.com/album/57NgpkHRpu570AWChaGXZF',description:'Faye Wong’s recording from 菲靡靡之音.'},
-    {id:'under-pressure',title:'Under Pressure',creator:'Queen & David Bowie',tags:['cinematic','nostalgic'],spotify:'https://open.spotify.com/track/11IzgLRXV7Cgek3tEgGgjw',description:'The Spotify link opens the 2011 remaster.'},
-    {id:'june-jasmine',title:'六月茉莉',aliases:['June Jasmine','Liu Yue Mo Li'],creator:'Traditional Taiwanese folk song',tags:['nostalgic','calm'],source:'https://collections.nmth.gov.tw/CollectionContent.aspx?a=132&rno=2010.026.0003',description:'A traditional song with multiple recorded versions.'}
-  ];
-  d.artworks.push(...works.map(work => ({...work,type:'Song'})),
-    {id:'aftersun',title:'Aftersun',type:'Film',creator:'Charlotte Wells',tags:['cinematic','nostalgic'],source:'https://a24films.com/films/aftersun',description:'A daughter looks back at a holiday with her father.'},
-    {id:'crystal-boys',title:'Crystal Boys',type:'Book',creator:'Pai Hsien-yung',tags:['nostalgic'],description:'The novel recalled in the note on 六月茉莉.'},
-    {id:'beijing',title:'Beijing',type:'Theme',creator:'',tags:['city'],description:'A place remembered through a song and the light in its alleys.'},
-    {id:'happy-melancholy',title:'Happy Melancholy',type:'Theme',creator:'',tags:['dreamy','nostalgic'],description:'A personal phrase for music that holds brightness and melancholy together.'},
-    {id:'dalian',title:'Dalian',type:'Theme',creator:'',tags:['city'],description:'A place associated with a song and a happy memory.'}
-  );
-  d.demoStars = [
-    ['dreamlover',-82,-32,-60,'The first Wong Kar-wai film I ever watched was Chungking Express. I remember Faye swaying to “California Dreamin’,” dreaming a ten-minute dream of holding her dream lover close for one minute.'],
-    ['another-nine-days',55,-146,35,'Reflective lyrics about life and the passage of time weave through church-like harmonies and a slightly uneasy atmosphere, all over a lively retro dance beat. An extension of “happy melancholy,” it sounds like dreaming: kind and dazzling, full of clouds, rain, light, and inspiration. It has a light, unmistakable energy.'],
-    ['grrls-grrl',-232,-120,65,'Playful and light, blowing little psychedelic bubbles with my bestie. A celebration of friendship and of being girls. It feels like a blurry chick flick seen through a vintage filter.'],
-    ['cactus-lucy',-237,72,-25,'CACTUS belongs to Dalian in my memory. I was so happy with Teacher Jin then.'],
-    ['you-jian-chui-yan',58,76,-15,'I heard this while wandering through Beijing’s narrow alleys at the end of autumn. A golden sunset full of vigorous hope and a steady, quiet love.'],
-    ['under-pressure',222,-24,-50,'That embrace on the strobe-lit dance floor near the end of Aftersun.'],
-    ['june-jasmine',-59,155,45,'She cupped water in her hands and poured it over her little boy’s plump, pale body, softly humming “June Jasmine.” He laughed, and his mother laughed too. Their bright, joyful laughter echoed in the golden sunlight.\n\n— Pai Hsien-yung, Crystal Boys (translated from the supplied excerpt)'],
-    ['chungking',-180,-12,48,''], ['faye',11,-31,72,''], ['aftersun',293,68,48,''],
-    ['a24-music',312,-118,115,''], ['crystal-boys',-180,168,115,''],
-    ['beijing',160,134,70,''], ['happy-melancholy',147,-174,90,''], ['dalian',-330,121,65,'']
-  ];
-  d.demoLinks = [
-    {from:'dreamlover',to:'chungking',kind:'documented',label:'Featured song',description:'Faye Wong’s Cantonese version appears in Chungking Express.',source:'https://www.criterion.com/current/posts/6640-a-cantopop-dream-girl-s-first-film-reverie'},
-    {from:'dreamlover',to:'faye',kind:'documented',label:'Performer',description:'Performed by Faye Wong.',source:'https://open.spotify.com/track/0T15exEGIIFqUaqr0LQCca'},
-    {from:'chungking',to:'faye',kind:'documented',label:'Cast',description:'Faye Wong plays Faye in the film.',source:'https://www.criterion.com/films/226-chungking-express'},
-    {from:'faye',to:'you-jian-chui-yan',kind:'documented',label:'Performer',description:'Faye Wong’s recording appears on 菲靡靡之音.',source:'https://open.spotify.com/album/57NgpkHRpu570AWChaGXZF'},
-    {from:'you-jian-chui-yan',to:'beijing',kind:'personal',label:'Heard in',description:'A late-autumn walk through Beijing alleys.'},
-    {from:'another-nine-days',to:'happy-melancholy',kind:'personal',label:'Mood',description:'The journal describes this track as an extension of happy melancholy.'},
-    {from:'another-nine-days',to:'dreamlover',kind:'interpretive',label:'Shared imagery',description:'Both journal entries use dreams to describe what the music evokes.'},
-    {from:'another-nine-days',to:'grrls-grrl',kind:'interpretive',label:'Shared imagery',description:'The notes connect hazy imagery with a light, playful energy.'},
-    {from:'dalian',to:'cactus-lucy',kind:'personal',label:'Memory',description:'Connected to a happy memory in Dalian.'},
-    {from:'under-pressure',to:'aftersun',kind:'documented',label:'Featured song',description:'A rendition appears in the last dance sequence.',source:'https://kinolab.org/FilmClip.php?id=3284'},
-    {from:'aftersun',to:'a24-music',kind:'interpretive',label:'Discovery route',description:'Follow the film’s A24 connection to discover other screen music.',source:'https://a24films.com/films/aftersun'},
-    {from:'june-jasmine',to:'crystal-boys',kind:'personal',label:'Literary memory',description:'This song brings to mind the mother and child scene quoted in the journal.'}
-  ];
-  d.relationships.push(...d.demoLinks.filter(relation => relation.kind === 'documented'));
-})();
+const SEED = {
+  stars:{
+    dream:[.558,-.235,.523,'The first Wong Kar-wai film I ever watched was Chungking Express. I remember Faye swaying to “California Dreamin’,” dreaming a ten-minute dream of holding her dream lover close for one minute.'],
+    faye:[.044,-.35,.853,''], chung:[.286,.217,.767,''],
+    nine:[.967,.01,.088,'Reflective lyrics about life and the passage of time weave through church-like harmonies and a slightly uneasy atmosphere, all over a lively retro dance beat. An extension of “happy melancholy,” it sounds like dreaming: kind and dazzling, full of clouds, rain, light, and inspiration. It has a light, unmistakable energy.'],
+    happy:[.728,.058,-.516,''],
+    grrl:[.602,.546,.091,'Playful and light, blowing little psychedelic bubbles with my bestie. A celebration of friendship and of being girls. It feels like a blurry chick flick seen through a vintage filter.'],
+    smoke:[-.537,-.061,.771,'I heard this while wandering through Beijing’s narrow alleys at the end of autumn. A golden sunset full of vigorous hope and a steady, quiet love.'],
+    beijing:[-.521,.495,.482,''], dalian:[.441,-.795,-.389,''],
+    cactus:[.096,-.408,-.81,'CACTUS belongs to Dalian in my memory. I was so happy with Teacher Jin then.'],
+    under:[-.637,-.533,.093,'That embrace on the strobe-lit dance floor near the end of Aftersun.'],
+    after:[-.955,-.017,-.097,''], a24:[-.613,-.128,-.622,''],
+    june:[.045,.363,-.719,'It brings back the mother and her little boy laughing in the golden sunlight, in Crystal Boys.'],
+    crystal:[-.42,.681,-.474,'']
+  },
+  links:[
+    ['dream','chung','fact','It plays in the film'],['dream','faye','fact','She sings it'],['chung','faye','fact','She acts in it'],['faye','smoke','fact','She sings it'],
+    ['smoke','beijing','mine','I heard it in its alleys'],['nine','happy','mine','I named the feeling here'],['dalian','cactus','mine','I was happy there'],['june','crystal','mine','The mother hums it'],
+    ['under','after','fact','It plays in the last dance'],['after','a24','guess','The same studio'],['nine','dream','guess','Both notes dream'],['nine','grrl','guess','Both are hazy and light']
+  ],
+  later:['nwbook','calif']
+};

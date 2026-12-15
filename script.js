@@ -1,1712 +1,455 @@
-'use strict';
-(() => {
-const $=s=>document.querySelector(s), D=window.UNIVERSE_DATA, KEY='my-universe-v1';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const defaults={version:1,nodes:[],custom:[],branches:[],links:[],history:[],likes:[],savedSongs:[],pending:[],dismissed:[],nextPlanetSlot:null,preferences:{discovery:true},camera:{rx:.12,ry:-.18,zoom:1}};
-let state=structuredClone(defaults), storageWarning=false;
-try {const parsed=JSON.parse(localStorage.getItem(KEY));if(parsed?.version===1&&['nodes','custom','branches','links','history','likes','savedSongs'].every(k=>Array.isArray(parsed[k])))state={...state,...parsed,camera:{...defaults.camera,...parsed.camera},preferences:{...defaults.preferences,...parsed.preferences}};} catch {storageWarning=true;}
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let catalog=[...D.artworks,...state.custom], selected=null, view='universe', paused=reducedMotion.matches;
-const scrambleCharacters = 'ABCDEFGHJKLMNPQRSTVWXYZ23456789';
-const scrambleLabels = new Map();
-function scrambleLabel(label) {
-  if (reducedMotion.matches) return;
-  const animation = scrambleLabels.get(label);
-  const {characters,caption} = animation;
-  cancelAnimationFrame(animation.frame);
-  const start = performance.now();
-  let lastUpdate = -Infinity;
-  function update(time) {
-    const elapsed = time-start;
-    if (elapsed >= 460) {
-      caption.textContent = characters.join('');
-      return;
-    }
-    if (elapsed-lastUpdate >= 38) {
-      const resolved = Math.floor(elapsed/460*characters.length);
-      caption.textContent = characters.map((character,index) => index < resolved || !/\p{L}/u.test(character)
-        ? character : scrambleCharacters[Math.floor(Math.random()*scrambleCharacters.length)]).join('');
-      lastUpdate = elapsed;
-    }
-    animation.frame = requestAnimationFrame(update);
-  }
-  update(start);
-}
-document.querySelectorAll('[data-scramble]').forEach(label => {
-  const text = label.textContent;
-  label.innerHTML = '<span class="scramble-width"></span><span class="scramble-text"></span>';
-  label.setAttribute('aria-hidden','true');
-  label.firstElementChild.textContent = text;
-  label.lastElementChild.textContent = text;
-  scrambleLabels.set(label,{characters:Array.from(text),caption:label.lastElementChild,frame:0});
-  const button = label.closest('button');
-  if (!button) return;
-  button.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse' || event.pointerType === 'pen') scrambleLabel(label);
-  });
-  button.addEventListener('focus', () => {
-    if (button.matches(':focus-visible')) scrambleLabel(label);
-  });
-  button.addEventListener('click', () => scrambleLabel(label));
-});
-let toastTimer;function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2600);}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{toast('Browser storage unavailable. Changes last for this visit only.');}counts();}
-const art=id=>catalog.find(a=>a.id===id), node=id=>state.nodes.find(n=>n.id===id), has=id=>!!node(id);
-const categories = {
-  Music: ['Song', 'Album'],
-  'Screen & games': ['Film', 'Series', 'Game'],
-  'Books & writing': ['Book', 'Article'],
-  People: ['Artist'],
-  'Cultural sources': ['Source'],
-  Themes: ['Theme', 'City', 'Genre']
-};
-const demoSongIds = new Set(D.demoStars.filter(record => record[4]).map(record => record[0]));
-const category = type => Object.keys(categories).find(key => categories[key].includes(type)) || 'Themes';
-const palette = ['112,226,242', '249,190,120', '185,151,248', '242,144,186', '137,231,172', '139,169,248'];
-const color = type => palette[Object.keys(categories).indexOf(category(type))];
-const kindLabel = type => ({Artist:'Person', City:'Theme · Place', Genre:'Theme · Genre', Connection:'Theme · Thread', Source:'Cultural source'}[type] || type);
-const details = $('#details');
-const player = url => {
-  const match = safeUrl(url).match(/^https:\/\/open\.spotify\.com\/(track|album)\/([A-Za-z0-9]+)(?:[?#]|$)/);
-  return match ? {url: 'https://open.spotify.com/' + match[1] + '/' + match[2], embed: 'https://open.spotify.com/embed/' + match[1] + '/' + match[2]} : null;
-};
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : '';
-  } catch { return ''; }
-}
-function link(url, label) {
-  return safeUrl(url) ? '<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>' : '';
-}
+/* Pages. Each one gives: html, the place the camera stands, and where it keeps a star's cover. */
+const $ = (s,r = document) => r.querySelector(s), $$ = (s,r = document) => [...r.querySelectorAll(s)], esc = s => String(s ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isZh = s => /[㐀-鿿]/.test(s), T = id => Store.work(id).title, go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
+const plural = (n,w) => n + ' ' + w + (n === 1 ? '' : 's'), size = (t,b = 88) => Math.round(t.length > 24 ? b*.5 : t.length > 17 ? b*.64 : t.length > 13 ? b*.78 : b);
+const H1 = (t,b,cls = '') => `<h1 class="${cls}${isZh(t) ? ' zh' : ''}" style="font-size:min(${size(t,b)}px,${t.length > 17 ? 12 : 17}vw)">${esc(t)}</h1>`;
+/* a cover's natural shape on a star page */
+const shape = w => w.cat === 'Themes' ? [300,200] : w.cat === 'Games' || w.kind === 'Label' || w.kind === 'Radio' ? [300,169] : w.cat === 'Books' ? [184,278] : w.cat === 'Screen' ? [208,258] : [232,232];
+const coverImg = (id,style = '',cls = 'cover',alt = '') => `<img class="${cls}" data-cover="${esc(id)}" src="${esc(Store.cover(id))}" alt="${esc(alt)}" style="object-position:${Store.work(id).pos || '50% 50%'};${style}">`;
+const ext = (n,h,c = 'u') => /^https:\/\//.test(h) ? `<a class="${c}" href="${esc(h)}" target="_blank" rel="noopener">${esc(n)} ↗</a>` : '';
 
-let round = null;
-let preview = null;
-let addCandidate = null;
-let curationDrafts = [];
-let detailTransition = null;
-let target = {x:0,y:0,z:0};
-const focus = {x:0,y:0,z:0};
-const camera = {...state.camera};
-const planetRadius = 278;
-const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-const planetTurnRate = Math.PI * 2 / 92;
-const categoryLegend = $('#category-legend');
-const categoryButtons = [...categoryLegend.querySelectorAll('button[data-category]')];
-let planetCategory = null;
-function setPlanetCategory(category) {
-  planetCategory = category;
-  categoryLegend.toggleAttribute('data-filtered', Boolean(category));
-  for (const button of categoryButtons) button.setAttribute('aria-pressed', String(button.dataset.category === category));
-  $('#category-status').textContent = category ? category + ' highlighted. Rotation paused.' : 'All categories shown.';
-  delayPlanetRotation();
-}
-for (const button of categoryButtons) {
-  const dot = document.createElement('span');
-  dot.className = 'category-dot';
-  dot.setAttribute('aria-hidden','true');
-  const ping = document.createElement('span');
-  ping.className = 'category-ping';
-  dot.append(ping);
-  button.prepend(dot);
-  let pulse;
-  function playPulse() {
-    if (reducedMotion.matches) return;
-    pulse?.cancel();
-    pulse = ping.animate([
-      {opacity:.95,scale:1},
-      {opacity:.42,scale:2.6,offset:.36},
-      {opacity:0,scale:4.5}
-    ],{duration:540,easing:'cubic-bezier(.16,.65,.24,1)'});
-  }
-  button.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse' || event.pointerType === 'pen') playPulse();
-  });
-  button.addEventListener('focus', () => {
-    if (button.matches(':focus-visible')) playPulse();
-  });
-  button.addEventListener('click', () => {
-    playPulse();
-    if (round) closeDetails();
-    setPlanetCategory(planetCategory === button.dataset.category ? null : button.dataset.category);
-  });
-}
-let planetAngle = 0;
-let resumePlanetAt = performance.now() + 750;
-function delayPlanetRotation() {
-  resumePlanetAt = performance.now() + 800;
-}
-const formed = new Map();
-let lastDeleted = null;
-function sphericalPoint(angle, height, radius) {
-  const horizontal = Math.sqrt(1-height*height) * radius;
-  return {x:Math.cos(angle)*horizontal, y:height*radius, z:Math.sin(angle)*horizontal};
-}
-function planetPosition(index) {
-  // Reverse the binary digits to spread each newly occupied latitude across the sphere.
-  let latitude = 0;
-  for (let slot = index + 1, weight = .5; slot > 0; slot = Math.floor(slot/2), weight *= .5) {
-    latitude += slot % 2 * weight;
-  }
-  const depth = ((index+1)*.61803398875) % 1;
-  return sphericalPoint(index*goldenAngle, 1-2*latitude, planetRadius*(.46+.52*Math.cbrt(depth)));
-}
-function initializePlanetPositions() {
-  if (Number.isSafeInteger(state.nextPlanetSlot) && state.nextPlanetSlot >= state.nodes.length) return;
-  state.nodes.forEach((entry,index) => Object.assign(entry,planetPosition(index)));
-  state.nextPlanetSlot = state.nodes.length;
-}
-function add(id) {
-  if (has(id)) return node(id);
-  const entry = {id, ...planetPosition(state.nextPlanetSlot++), note:'', encounter:'', status:'want', favorite:false, reflection:true};
-  state.nodes.push(entry);
-  formed.set(id, performance.now());
-  return entry;
-}
-function counts() {
-  $('#star-count').textContent = state.nodes.length;
-  $('#nav-count').textContent = state.nodes.length;
-  $('#connection-count').textContent = state.links.length;
-  document.querySelector('[data-view=curation].nav').classList.toggle('has-threads', Boolean(findThreads().length));
-  $('#empty-universe').classList.toggle('hidden', Boolean(state.nodes.length) || view !== 'universe');
-}
-function preserveNote() {
-  const entry = node(selected);
-  if (!entry || !details.open || !$('#note')) return;
-  entry.note = $('#note').value;
-  entry.encounter = $('#encounter').value;
-  entry.reflection = $('#reflection').checked;
-}
-function setView(next) {
-  preserveNote();
-  closeDetails();
-  if (next === 'universe') setPlanetCategory(null);
-  view = next;
-  document.body.dataset.view = next;
-  document.querySelectorAll('.nav[data-view]').forEach(button => {
-    const active = button.dataset.view === next;
-    button.classList.toggle('active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  });
-  for (const page of ['archive','dj','curation']) $('#' + page).classList.toggle('hidden', page !== next);
-  if (next === 'archive') renderArchive(true);
-  if (next === 'curation') renderCollections();
-  window.scrollTo(0,0);
-  save();
-}
-function hidePanel() {
-  releaseCamera();
-  if (details.open) details.close();
-  details.replaceChildren();
-}
-function closeDetails() {
-  hidePanel();
-  delayPlanetRotation();
-  round = null;
-  preview = null;
-  selected = null;
-  target = {x:0,y:0,z:0};
-  renderExploration();
-}
-details.addEventListener('cancel', event => {
-  event.preventDefault();
-  if (preview) restorePreview();
-  else { preserveNote(); exitWork(); }
-});
-document.querySelectorAll('.nav[data-view]').forEach(button => button.onclick = () => setView(button.dataset.view));
-$('.brand').onclick = event => { event.preventDefault(); setView('universe'); reset(); };
+const Toast = (() => { const el = $('#toast'); let timer, since = 0; addEventListener('hashchange',() => { if (performance.now()-since > 2500) el.classList.remove('on'); }); return (text,undo,label = 'Undo') => { since = performance.now(); clearTimeout(timer); el.innerHTML = `<span>${esc(text)}</span>${undo ? `<button class="u">${esc(label)}</button>` : ''}`; if (undo) $('button',el).onclick = () => { el.classList.remove('on'); undo(); }; el.classList.add('on'); timer = setTimeout(() => el.classList.remove('on'),undo ? (label === 'Undo' ? 6500 : 12000) : 3600); }; })();
 
-function related(id) {
-  return [...D.relationships, ...D.keywordLinks].flatMap(relation => {
-    if (relation.from === id) return [{id:relation.to, relation}];
-    if (relation.to === id) return [{id:relation.from, relation}];
-    return [];
-  });
-}
+let cur = null, page = null, trail = [];
+const refreshTotal = () => $('#total').textContent = Object.keys(Store.s.stars).length;
+const typist = (el,lines,on) => { if (Sky.still.matches) { el.textContent = lines[0]; return () => {}; } let n = 0, at = lines[0].length, way = -1, t; el.textContent = lines[0]; const tick = () => { let w = 70; if (on() && !document.hidden) { at += way; if (way < 0 && at <= 0) { at = 0; way = 1; n = (n+1)%lines.length; w = 350; } else if (way > 0 && at >= lines[n].length) { way = -1; w = 2500; } else if (way < 0) w = 24; el.textContent = lines[n].slice(0,at); } t = setTimeout(tick,w); }; t = setTimeout(tick,2500); return () => clearTimeout(t); };
 
-function rememberLink(from, to, relation) {
-  if (from === to || !has(from) || !has(to)) return;
-  if (!state.links.some(edge => edge.includes(from) && edge.includes(to))) state.links.push([from,to]);
-  state.branches = state.branches.filter(edge => !(edge.id === to && edge.parent === from && edge.kind === relation.kind));
-  state.branches.push({...relation, parent:from, id:to});
-}
-
-function potential() { return preview ? [] : round?.visible || []; }
-function explore(id) {
-  const origin = node(id);
-  if (!origin) return;
-  preserveNote();
-  closeDetails();
-  selected = id;
-  target = {x:origin.x,y:origin.y,z:origin.z};
-  const direct = related(id);
-  const bridges = [...direct, ...state.links.filter(edge => edge.includes(id)).map(edge => ({id:edge.find(key => key !== id)}))];
-  const indirect = bridges.flatMap(bridge => related(bridge.id).filter(item => art(item.id)?.type === 'Song').map(item => ({
-    id:item.id,
-    relation:{kind:'interpretive', label:'Music through ' + art(bridge.id).title, description:'A music discovery path through ' + art(bridge.id).title + '.', source:item.relation.source}
-  })));
-  const music = item => categories.Music.includes(art(item.id)?.type);
-  const pool = new Map();
-  for (const item of [...direct, ...indirect]) {
-    if (has(item.id) || !art(item.id) || pool.has(item.id)) continue;
-    if (state.dismissed.some(entry => entry.parent === id && entry.id === item.id)) continue;
-    if (state.pending.some(entry => entry.parent === id && entry.id === item.id)) continue;
-    pool.set(item.id, item);
-  }
-  const favoriteTags = new Set([...state.likes, ...state.nodes.filter(entry => entry.favorite).map(entry => entry.id)]
-    .flatMap(key => art(key)?.tags || []));
-  const positions = [...pool.values()].sort((a,b) => {
-    const priority = item => (music(item) ? 4 : 0) + (item.relation.kind === 'documented' ? 2 : 0)
-      + Math.min(1,(art(item.id).tags || []).filter(tag => favoriteTags.has(tag)).length * .25);
-    return priority(b) - priority(a);
-  });
-  round = {origin:id, remaining:positions, visible:[]};
-  nextBatch();
-  save();
-}
-function nextBatch() {
-  if (!round) return;
-  const origin = node(round.origin);
-  const spread = innerWidth < 650 ? 158 : 122;
-  round.visible = round.remaining.splice(0,3).map((candidate,index) => {
-    const angle = index * Math.PI * 2 / 3 - Math.PI / 2;
-    const x = origin.x*.76 + Math.cos(angle)*spread;
-    const y = origin.y*.76 + Math.sin(angle)*spread*.83;
-    const z = origin.z*.82 - 38;
-    const fit = Math.min(1, planetRadius/Math.hypot(x,y,z));
-    return {...candidate, parent:origin.id, faint:true, x:x*fit, y:y*fit, z:z*fit};
-  });
-  renderExploration();
-}
-function renderExploration() {
-  const list = $('#explore-options');
-  list.replaceChildren();
-  if (!round || preview) return;
-  for (const candidate of round.visible) {
-    const button = document.createElement('button');
-    button.className = 'pill';
-    button.textContent = art(candidate.id).title;
-    button.onclick = () => openCandidate(candidate);
-    list.append(button);
-  }
-  const next = document.createElement(round.remaining.length ? 'button' : 'span');
-  next.textContent = round.remaining.length ? 'Next three' : round.visible.length ? '' : 'No more connections for this star';
-  if (next.tagName === 'BUTTON') { next.className = 'pill'; next.onclick = nextBatch; }
-  list.append(next);
-  const close = document.createElement('button');
-  close.className = 'pill';
-  close.textContent = 'Close exploration';
-  close.onclick = closeDetails;
-  list.append(close);
-}
-function openCandidate(candidate) {
-  preview = candidate;
-  renderExploration();
-  renderDetails(art(candidate.id), null, candidate);
-}
-function restorePreview(remove = false) {
-  if (remove && round) round.visible = round.visible.filter(item => item.id !== preview.id);
-  preview = null;
-  hidePanel();
-  if (round && !round.visible.length) nextBatch();
-  else renderExploration();
-}
-function confirmCandidate(candidate) {
-  if (!has(candidate.id)) {
-    const entry = add(candidate.id);
-    if (Number.isFinite(candidate.x)) Object.assign(entry, {x:candidate.x,y:candidate.y,z:candidate.z});
-  }
-  rememberLink(candidate.parent, candidate.id, candidate.relation);
-  state.pending = state.pending.filter(item => item.id !== candidate.id);
-  save();
-  if (view !== 'universe') setView('universe');
-  show(candidate.id);
-}
-function saveCandidate(candidate, list) {
-  if (!state[list].some(entry => entry.id === candidate.id && entry.parent === candidate.parent)) state[list].push(candidate);
-  restorePreview(true);
-  save();
-  if (view === 'curation') renderPending();
-  toast(list === 'pending' ? 'Saved to Look later' : 'Suggestion dismissed');
-}
-
-function removeNode(id) {
-  preserveNote();
-  lastDeleted = {entry:node(id), links:state.links.filter(edge => edge.includes(id)), branches:state.branches.filter(edge => edge.id === id || edge.parent === id)};
-  state.nodes = state.nodes.filter(entry => entry.id !== id);
-  state.links = state.links.filter(edge => !edge.includes(id));
-  state.branches = state.branches.filter(edge => edge.id !== id && edge.parent !== id);
-  if (preview) preview = null;
-  closeDetails();
-  save();
-  if (view === 'archive') renderArchive();
-  if (view === 'curation') renderCollections();
-  toast('Star removed');
-  const undo = document.createElement('button');
-  undo.textContent = 'Undo';
-  undo.onclick = () => {
-    if (!lastDeleted || has(id)) return;
-    state.nodes.push(lastDeleted.entry);
-    state.links.push(...lastDeleted.links.filter(edge => edge.every(has)));
-    state.branches.push(...lastDeleted.branches.filter(edge => has(edge.id) && has(edge.parent)));
-    lastDeleted = null;
-    save();
-    if (view === 'archive') renderArchive();
-    if (view === 'curation') renderCollections();
-    toast('Star restored');
-  };
-  $('#toast').append(undo);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 8000);
-}
-
-const illustrationColors = {
-  'happy-melancholy': [218, 111], 'tag:dreamy': [268, 198], 'tag:nostalgic': [31, 17],
-  'tag:lonely': [226, 189], 'tag:romantic': [335, 16], 'tag:calm': [166, 192],
-  'tag:walking': [178, 38], 'tag:happy': [36, 322], 'tag:energetic': [15, 349],
-  'tag:focus': [211, 145], 'tag:alternative': [290, 120], dreampop: [267, 320],
-  folk: [37, 153], jazz: [27, 314], 'tag:acoustic': [29, 49]
-};
-const illustrationCache = new Map();
-function illustrate(work) {
-  const key = [work.id, work.type, work.title].join('|');
-  if (illustrationCache.has(key)) return illustrationCache.get(key);
-  let seed = 2166136261;
-  for (const letter of key) seed = Math.imul(seed ^ letter.codePointAt(0), 16777619) >>> 0;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const hue = Math.round(random() * 360);
-  const [base, accent] = illustrationColors[work.id] || [hue, (hue + 52) % 360];
-  const canvas = document.createElement('canvas');
-  const size = 420;
-  canvas.width = canvas.height = size;
-  const ink = canvas.getContext('2d');
-  if (!ink) return '';
-  const x = 92 + 236 * random(), y = 80 + 116 * random();
-  const sky = ink.createLinearGradient(0, 0, size * .42, size);
-  sky.addColorStop(0, `hsl(${base} 48% 11%)`);
-  sky.addColorStop(.64, `hsl(${base} 39% 29%)`);
-  sky.addColorStop(1, `hsl(${accent} 41% 17%)`);
-  ink.fillStyle = sky;
-  ink.fillRect(0, 0, size, size);
-
-  const glow = ink.createRadialGradient(x, y, 0, x, y, 200);
-  glow.addColorStop(0, `hsl(${accent} 82% 74% / .84)`);
-  glow.addColorStop(.35, `hsl(${accent} 69% 55% / .28)`);
-  glow.addColorStop(1, `hsl(${accent} 64% 50% / 0)`);
-  ink.fillStyle = glow;
-  ink.fillRect(0, 0, size, size);
-
-  ink.strokeStyle = `hsl(${accent} 65% 87% / .25)`;
-  ink.lineWidth = .8;
-  for (let line = 0; line < 14; line++) {
-    const r = 19 + line * (4 + random() * 2);
-    ink.beginPath();
-    ink.ellipse(x, y, r * 1.5, r, (x - 210) / 170, .22 * line, Math.PI * 2);
-    ink.stroke();
-  }
-  ink.beginPath();
-  ink.arc(x, y, 20 + random() * 22, 0, Math.PI * 2);
-  ink.fillStyle = `hsl(${accent} 57% 84% / .86)`;
-  ink.fill();
-
-  for (let ridge = 0; ridge < 7; ridge++) {
-    const phase = random() * Math.PI * 2;
-    ink.beginPath();
-    for (let px = 0; px <= size; px += 4) {
-      const py = 239 + ridge * 20 + Math.sin(phase + px / 105) * 25 + Math.cos(px / 41 + phase) * 9;
-      ink.lineTo(px, py);
-    }
-    ink.lineTo(size, size);
-    ink.lineTo(0, size);
-    ink.closePath();
-    ink.fillStyle = `hsl(${(base + ridge * 5) % 360} 33% ${34 - ridge * 4}% / .87)`;
-    ink.fill();
-    ink.strokeStyle = `hsl(${accent} 54% 65% / .16)`;
-    ink.stroke();
-  }
-
-  for (let i = 0; i < 17000; i++) {
-    const shade = random() < .5 ? 0 : 255;
-    ink.fillStyle = `rgba(${shade},${shade},${shade},${random() * .18})`;
-    ink.fillRect(random() * size, random() * size, 1.4, 1.4);
-  }
-  const image = canvas.toDataURL('image/jpeg', .86);
-  illustrationCache.set(key, image);
-  return image;
-}
-function artworkFor(work) {
-  const personalImage = category(work.type) === 'Themes' && node(work.id)?.personalImage;
-  if (personalImage) return {image:personalImage, description:'Personal image for ' + work.title};
-  const artwork = window.UNIVERSE_ARTWORK || {};
-  const local = artwork[work.id] ||
-    (work.type === 'Film' && ['spirited away','千与千寻','千與千尋','千と千尋の神隠し'].includes(normalize(work.title)) ? artwork.spirited : null);
-  const supplied = safeUrl(work.image);
-  if (supplied && !D.artworks.some(entry => entry.id === work.id)) return {image:supplied, fallback:local?.image};
-  return local || {image:supplied};
-}
-function cover(work, className = '', loading = 'eager') {
-  const asset = artworkFor(work);
-  const image = asset.image || illustrate(work);
-  const cropped = !asset.image || ['Artist','City','Theme','Genre','Connection','Source'].includes(work.type);
-  const alt = className ? (asset.description || (asset.image ? work.title + ' artwork' : 'Original illustration for ' + work.title)) : '';
-  return `<div class="work-cover ${className}${cropped ? ' cover-fill' : ''}" style="--work-color:${color(work.type)}">
-    <span class="cover-placeholder" aria-hidden="true">${esc(work.title)}</span>
-    <img alt="${esc(alt)}" src="${esc(image)}" loading="${loading}" decoding="async">
-  </div>`;
-}
-function workInfo(work) {
-  const credits = Object.entries(work.credits || {});
-  const artwork = artworkFor(work);
-  if (work.creator && !work.credits?.Director) credits.unshift(['Creator',work.creator]);
-  if (work.year) credits.unshift(['Year',work.year]);
-  return `<p class="work-description">${esc(work.description || '')}</p>
-    ${credits.length ? '<dl class="work-credits">'+credits.map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')+'</dl>' : ''}
-    <div class="work-sources">${link(work.source || work.url, 'Source')}${link(artwork.source, artwork.credit || 'Artwork source')}</div>`;
-}
-function show(id) {
-  preserveNote();
-  round = null;
-  preview = null;
-  selected = id;
-  renderExploration();
-  const entry = node(id);
-  const work = art(id);
-  if (!entry || !work) return;
-  const fly = view === 'universe' && !details.open && projected.some(p => p.n.id === id);
-  renderDetails(work,entry,null,fly);
-}
-
-// Keep the original particle canvas alive, including its drawing context and clock.
-function releaseCamera() {
-  if (!detailTransition) return;
-  document.body.prepend(canvas);
-  canvas.style.removeProperty('transform');
-  details.classList.remove('camera-active','flying');
-  details.style.removeProperty('--shade');
-  detailTransition = null;
-}
-
-function mountCamera(fly) {
-  const slot = $('#detail-universe');
-  const frame = document.createElement('span');
-  frame.className = 'camera-frame';
-  slot.append(frame);
-  frame.append(canvas);
-  const moving = fly && !reducedMotion.matches;
-  const camera = detailTransition = {
-    slot, frame, fly:moving, progress:moving ? 0 : 1, direction:moving ? 1 : 0,
-    panels:[...details.querySelectorAll('.large-cover,.info-card,.note-card,.edit-image')],
-    caption:slot.nextElementSibling
-  };
-  if (moving) {
-    details.classList.add('camera-active','flying');
-    camera.bounds = slot.getBoundingClientRect();
-  }
-  updateCamera(performance.now(),projected.find(p => p.n.id === selected));
-}
-
-function exitWork() {
-  const c = detailTransition;
-  if (!c?.fly || reducedMotion.matches) {
-    closeDetails();
-    save();
-    return;
-  }
-  if (c.direction < 0) return;
-  if (!c.direction) {
-    details.classList.add('flying');
-    c.bounds = c.slot.getBoundingClientRect();
-  }
-  c.direction = -1;
-  c.last = performance.now();
-  save();
-}
-
-const ramp = (t,start,end) => {
-  const u = Math.max(0,Math.min(1,(t-start)/(end-start)));
-  return u*u*(3-2*u);
-};
-function updateCamera(now,star) {
-  const c = detailTransition;
-  if (!c || !star) return;
-  if (!c.direction) {
-    canvas.style.transform = `translate(${-star.x*1.8}px,${-star.y*1.8}px) scale(1.8)`;
-    return;
-  }
-  const elapsed = Math.max(0,now-(c.last ?? now));
-  c.last = now;
-  c.progress = Math.max(0,Math.min(1,c.progress + elapsed/(c.direction>0 ? 1200 : -950)));
-  const t = c.progress;
-  if (!t && c.direction<0) {
-    closeDetails();
-    return;
-  }
-  const b = c.bounds;
-  const focus = ramp(t,0,.54);
-  const dock = ramp(t,.26,1);
-  const zoom = 1 + 1.06*focus - .26*dock;
-  const x = (width/2-star.x)*focus + b.left*dock + (b.width-width)*dock/2;
-  const y = (height/2-star.y)*focus + b.top*dock + (b.height-height)*dock/2;
-  canvas.style.transform = `translate(${x+star.x*(1-zoom)}px,${y+star.y*(1-zoom)}px) scale(${zoom})`;
-  c.frame.style.clipPath = `inset(${b.top*dock}px ${(width-b.right)*dock}px ${(height-b.bottom)*dock}px ${b.left*dock}px)`;
-  details.style.setProperty('--shade',ramp(t,0,.52));
-  c.panels.forEach(panel => {
-    const start = panel.matches('.note-card') ? .60 : panel.matches('.info-card') ? .46 : .38;
-    const reveal = ramp(t,start,start+.39);
-    panel.style.opacity = reveal;
-    panel.style.translate = '0 '+(1-reveal)*22+'px';
-  });
-  c.caption.style.opacity = ramp(t,.78,1);
-  c.slot.parentElement.style.setProperty('--frame-alpha',c.caption.style.opacity);
-  if (t===1 && c.direction>0) {
-    c.direction = 0;
-    c.frame.style.clipPath = '';
-    details.classList.remove('flying');
-    updateCamera(now,star);
-  }
-}
-window.addEventListener('resize',() => {
-  if (detailTransition?.direction) detailTransition.bounds = detailTransition.slot.getBoundingClientRect();
-});
-
-function renderDetails(work, entry, candidate, fly=false) {
-  releaseCamera();
-  if (!work) return;
-  const stream = player(work.spotify || work.url);
-  const listening = categories.Music.includes(work.type)
-    ? link(stream?.url || 'https://open.spotify.com/search/' + encodeURIComponent(work.title + ' ' + work.creator), stream ? 'Open in Spotify' : 'Search on Spotify') : '';
-  const reason = candidate?.relation;
-  const tags = entry?.personalTags ?? work.tags ?? [];
-  const appleUrl = safeUrl(work.appleMusic || work.apple || (/^https:\/\/music\.apple\.com\//.test(work.source || '') ? work.source : ''));
-  details.innerHTML = `<div class="detail-spread">
-    <div class="detail-left">
-      ${entry && category(work.type)==='Themes' ? '<label class="edit-image">Edit Image<input id="theme-file" type="file" accept="image/*"></label>' : ''}
-      ${cover(work,'large-cover')}
-      ${entry && category(work.type)==='Themes' ? `<div id="theme-crop" class="theme-crop-panel" hidden><canvas id="theme-canvas" width="512" height="512" aria-label="Square image preview"></canvas><label>Zoom<input id="theme-zoom" type="range" min="1" max="3" step=".01" value="1"></label><label>Horizontal position<input id="theme-x" type="range" min="0" max="100" value="50"></label><label>Vertical position<input id="theme-y" type="range" min="0" max="100" value="50"></label><div class="row"><button type="button" id="theme-save" class="pill light">Save image</button><button type="button" id="theme-cancel" class="pill">Cancel</button></div></div><p id="theme-status" role="status"></p>` : ''}
-      ${entry ? `<button id="view-universe" class="mini-universe" type="button" aria-label="View ${esc(work.title)} in My Universe"><span id="detail-universe" aria-hidden="true"></span><span>View in My Universe ↗</span></button>` : ''}
-    </div>
-    <div class="detail-right">
-      <section class="detail-paper info-card">
-        <button class="close" aria-label="${candidate?'Back to suggestions':'Close details'}">×</button>
-        <div class="info-top"><p class="work-kicker">${candidate?'Suggestion · ':''}${esc(kindLabel(work.type))}</p>${entry ? '<div class="info-actions"><button id="delete-node" class="text-button">Delete</button><button id="explore-node" class="text-button">Explore</button></div>' : ''}</div>
-        <h2 id="detail-title">${esc(work.title)}</h2>
-        ${work.creator ? `<p class="info-creator">${esc(work.creator)}${work.year ? ' · '+esc(work.year) : ''}</p>` : work.year ? `<p class="info-creator">${esc(work.year)}</p>` : ''}
-        ${reason ? `<section class="detail-section"><h3>Why this?</h3><p>${esc(reason.kind==='documented'?'Documented relationship':'Interpretive connection')} · ${esc(reason.description)}</p>${link(reason.source,'View evidence')}</section>` : ''}
-        ${listening ? `<div class="listen-actions">${listening}${appleUrl ? link(appleUrl,'Apple Music') : ''}${stream?'<button class="pill" id="listen-embed">Load Spotify player</button>':''}</div><div id="listen-frame"></div>` : ''}
-        <details class="more-info"><summary>Show more</summary>${workInfo(work)}</details>
-        ${!entry ? '<div class="row candidate-actions"><button id="confirm-candidate" class="pill light">Add to My Universe</button><button id="pending-candidate" class="pill">Look later</button><button id="dismiss-candidate" class="pill">Not interested</button></div>' : ''}
-      </section>
-      ${entry ? `<section class="detail-paper note-card">
-        <div class="note-heading"><h3>Personal note</h3><span id="note-status" role="status">Saved</span></div>
-        <label class="sr-only" for="note">Personal notes</label><textarea id="note" rows="5" maxlength="10000" placeholder="Write your memory or note…">${esc(entry.note)}</textarea>
-        <label>Where I found it<input id="encounter" maxlength="500" value="${esc(entry.encounter || '')}"></label>
-        <label class="check"><input id="reflection" type="checkbox" ${entry.reflection===false?'':'checked'}> Use these notes to find themes</label>
-        <div class="row record-actions"><button id="save-note" class="pill">Save notes</button><button id="favorite" aria-label="Favorite" aria-pressed="${entry.favorite}">${entry.favorite?'★':'☆'}</button><select id="experience" aria-label="Experience status"><option value="want">Want to experience</option><option value="experienced">Experienced</option></select></div>
-        <section class="detail-section"><div class="keyword-heading"><h3>Keywords</h3><button id="edit-keywords" class="text-button" type="button">Edit</button></div><div id="keyword-list">${tags.map(tag => `<span class="keyword-chip">${esc(tag)}</span>`).join('') || '<span class="muted">No keywords yet.</span>'}</div><form id="keyword-form" hidden><label>Keywords, separated by commas<input id="keyword-input" maxlength="500" value="${esc(tags.join(', '))}"></label><button class="pill" type="submit">Save keywords</button></form></section>
-        <section class="detail-section"><h3>Connections</h3><div id="connection-info"></div><button id="connect-node" class="pill">Make a connection</button><div id="connection-form"></div></section>
-      </section>` : ''}
-    </div></div>`;
-
-  details.setAttribute('aria-labelledby','detail-title');
-  if (!details.open) details.showModal();
-  watchCover(details, work);
-  details.scrollTop = 0;
-  if (entry) mountCamera(fly);
-  details.querySelector('.close').onclick = () => {
-    if (candidate) restorePreview();
-    else { preserveNote(); exitWork(); if (view==='archive') renderArchive(false, work.id); }
-  };
-  if (stream) $('#listen-embed').onclick = event => {
-    const frame = document.createElement('iframe');
-    frame.src = stream.embed;
-    frame.title = work.title + ' on Spotify';
-    frame.allow = 'encrypted-media';
-    frame.height = '152';
-    $('#listen-frame').append(frame);
-    event.currentTarget.remove();
-  };
-  if (candidate) {
-    $('#confirm-candidate').onclick = () => confirmCandidate(candidate);
-    $('#pending-candidate').hidden = state.pending.some(item => item.id === candidate.id && item.parent === candidate.parent);
-    $('#pending-candidate').onclick = () => saveCandidate(candidate,'pending');
-    $('#dismiss-candidate').onclick = () => {
-      state.pending = state.pending.filter(item => !(item.id===candidate.id && item.parent===candidate.parent));
-      saveCandidate(candidate,'dismissed');
-    };
-    return;
-  }
-  if (category(work.type) === 'Themes') setupThemeCrop(work,entry);
-  $('#view-universe').onclick = () => {
-    preserveNote();
-    if (detailTransition?.fly) return exitWork();
-    setView('universe');
-    const current = node(entry.id);
-    if (current) {
-      selected = current.id;
-      target = {x:current.x,y:current.y,z:current.z};
-      delayPlanetRotation();
-    }
-  };
-  for (const field of [$('#note'),$('#encounter'),$('#reflection')]) {
-    const persist = () => {
-      preserveNote();
-      try {
-        localStorage.setItem(KEY, JSON.stringify(state));
-        $('#note-status').textContent = 'Saved';
-      } catch {
-        $('#note-status').textContent = 'Could not save';
-      }
-    };
-    field.addEventListener(field.type === 'checkbox' ? 'change' : 'input',persist);
-  }
-  $('#edit-keywords').onclick = () => { $('#keyword-form').hidden = !$('#keyword-form').hidden; };
-  $('#keyword-form').onsubmit = event => {
-    event.preventDefault();
-    const previous = entry.personalTags;
-    entry.personalTags = [...new Set($('#keyword-input').value.split(',').map(tag => tag.trim()).filter(Boolean))];
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      if (previous === undefined) delete entry.personalTags;
-      else entry.personalTags = previous;
-      toast('Could not save keywords.');
-      return;
-    }
-    $('#keyword-list').innerHTML = entry.personalTags.map(tag => `<span class="keyword-chip">${esc(tag)}</span>`).join('') || '<span class="muted">No keywords yet.</span>';
-    $('#keyword-form').hidden = true;
-  };
-
-  $('#save-note').onclick = event => { preserveNote(); save(); const button=event.currentTarget; button.textContent='Saved'; setTimeout(()=>{button.textContent='Save notes';},1700); };
-  $('#experience').value = entry.status;
-  $('#experience').onchange = event => { preserveNote(); entry.status = event.target.value; save(); };
-  $('#favorite').onclick = event => {
-    entry.favorite = !entry.favorite;
-    event.currentTarget.textContent = entry.favorite ? '★' : '☆';
-    event.currentTarget.setAttribute('aria-pressed', entry.favorite);
-    save();
-  };
-  $('#explore-node').onclick = () => { if(view!=='universe'){preserveNote();setView('universe');} explore(entry.id); };
-  $('#delete-node').onclick = () => removeNode(entry.id);
-  $('#connect-node').onclick = () => renderConnectionForm(entry.id);
-  renderConnections(entry.id);
-}
-function setupThemeCrop(work,entry) {
-  const input = $('#theme-file'), crop = $('#theme-crop'), canvas = $('#theme-canvas');
-  const zoom = $('#theme-zoom'), horizontal = $('#theme-x'), vertical = $('#theme-y');
-  const status = $('#theme-status');
-  let photo;
-  function drawCrop() {
-    if (!photo) return;
-    const side = Math.min(photo.naturalWidth,photo.naturalHeight)/Number(zoom.value);
-    const x = (photo.naturalWidth-side)*Number(horizontal.value)/100;
-    const y = (photo.naturalHeight-side)*Number(vertical.value)/100;
-    canvas.getContext('2d').drawImage(photo,x,y,side,side,0,0,512,512);
-  }
-  input.onchange = () => {
-    const file = input.files[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      photo = image;
-      zoom.value = 1;
-      horizontal.value = vertical.value = 50;
-      crop.hidden = false;
-      status.textContent = '';
-      drawCrop();
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      status.textContent = 'This image could not be opened. Choose another photo.';
-    };
-    image.src = url;
-  };
-  for (const control of [zoom,horizontal,vertical]) control.oninput = drawCrop;
-  $('#theme-cancel').onclick = () => { crop.hidden = true; input.value = ''; photo = null; };
-  $('#theme-save').onclick = () => {
-    if (!photo) return;
-    preserveNote();
-    const previous = entry.personalImage;
-    entry.personalImage = canvas.toDataURL('image/jpeg',.8);
-    try {
-      localStorage.setItem(KEY,JSON.stringify(state));
-    } catch {
-      if (previous) entry.personalImage = previous;
-      else delete entry.personalImage;
-      status.textContent = 'Could not save the photo. Browser storage may be full.';
-      return;
-    }
-    previewWorkId = null;
-    pendingPreview = null;
-    renderDetails(work,entry);
-    $('#theme-status').textContent = 'Image saved.';
-  };
-}
-function watchCover(root, work, finished) {
-  const image = root.querySelector('.work-cover img');
-  const panel = image.parentElement;
-  let fallback = artworkFor(work).fallback;
-  let timer;
-  function reveal() {
-    clearTimeout(timer);
-    panel.classList.add('cover-ready');
-    finished?.();
-  }
-  function recoverCover() {
-    clearTimeout(timer);
-    if (fallback) {
-      image.src = fallback;
-      fallback = null;
-      return;
-    }
-    image.onerror = () => finished?.();
-    panel.classList.add('cover-fill');
-    if (image.alt) image.alt = 'Original illustration for ' + work.title;
-    image.src = illustrate(work);
-  }
-  image.addEventListener('load',reveal,{once:true});
-  image.onerror = recoverCover;
-  if (!image.complete) {
-    if (image.loading === 'eager' && safeUrl(image.getAttribute('src'))) timer = setTimeout(recoverCover,5000);
-    return;
-  }
-  if (image.naturalWidth) reveal();
-  else recoverCover();
-}
-function renderConnections(id) {
-  const box = $('#connection-info');
-  box.replaceChildren();
-  for (const edge of state.links.filter(edge => edge.includes(id))) {
-    const other = edge.find(key => key !== id);
-    const work = art(other);
-    if (!work || !has(other)) continue;
-    const record = [...state.branches].reverse().find(rel => (rel.parent===id && rel.id===other)||(rel.parent===other && rel.id===id));
-    const item = document.createElement('div');
-    item.className = 'connection-row';
-    item.innerHTML = `<button class="text-button open-connection">${esc(work.title)}</button><small>${esc(record?.kind === 'personal' ? 'Personal connection' : record?.kind === 'documented' ? 'Documented' : 'Interpretive')}${record?.description ? ' · '+esc([record.label,record.description].filter(Boolean).join(' — ')) : ''} ${link(record?.source,'Source')}</small><button class="text-button unlink">Remove link</button>`;
-    item.querySelector('.open-connection').onclick = () => { preserveNote(); save(); show(other); };
-    item.querySelector('.unlink').onclick = () => {
-      state.links = state.links.filter(linked => linked !== edge);
-      state.branches = state.branches.filter(rel => !([id,other].includes(rel.id) && [id,other].includes(rel.parent)));
-      save();
-      renderConnections(id);
-    };
-    box.append(item);
-  }
-}
-function renderConnectionForm(id) {
-  const box = $('#connection-form');
-  const candidates = state.nodes.filter(entry => entry.id !== id && art(entry.id));
-  if (!candidates.length) { box.textContent = 'Add another star to make a connection.'; return; }
-  box.innerHTML = `<form class="inline-form"><label>Connect to<select name="to">${candidates.map(entry => `<option value="${esc(entry.id)}">${esc(art(entry.id).title)}</option>`).join('')}</select></label>
-    <label>What connects these two?<input name="reason" required maxlength="300"></label><button class="pill light">Save connection</button></form>`;
-  box.querySelector('form').onsubmit = event => {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const description = fields.get('reason').trim();
-    if (!description) return;
-    rememberLink(id, fields.get('to'), {kind:'personal',label:'Personal connection',description});
-    preserveNote(); save();
-    box.replaceChildren(); renderConnections(id);
-  };
-}
-const typeOptions = '<option value="">All categories</option>' + Object.entries(categories).map(([label,types]) =>
-  '<optgroup label="' + esc(label) + '">' + types.filter(type => type !== 'Connection').map(type =>
-    '<option value="' + type + '">' + esc(kindLabel(type)) + '</option>').join('') + '</optgroup>').join('');
-$('#work-kind').innerHTML = typeOptions;
-$('#filter').innerHTML = '<option value="">All categories</option>' + Object.keys(categories).map(label => '<option>'+esc(label)+'</option>').join('') + '<option value="demo-songs">Demo songs</option><option value="favorite">Favorites</option><option value="want">Want to experience</option><option value="experienced">Experienced</option>';
-const normalize = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const archiveViewport = $('#archive-viewport');
-const archiveViewer = $('#archive-viewer');
-const archiveList = $('#archive-list');
-const archiveMeta = work => [work.creator,work.year,kindLabel(work.type)].filter(Boolean).join(' · ');
-let archiveEntries = [];
-let viewedArtwork = 0;
-let archiveScrollTop = 0;
-let archiveScrollTime = 0;
-let archiveScrollTimer;
-function settleArchiveCovers() {
-  clearTimeout(archiveScrollTimer);
-  archiveScrollTop = archiveViewport.scrollTop;
-  archiveViewport.classList.remove('is-scrolling');
-  archiveViewport.style.removeProperty('--archive-scroll-scale');
-}
-archiveViewport.addEventListener('scroll', () => {
-  if (reducedMotion.matches) return;
-  const {scrollTop} = archiveViewport;
-  const distance = Math.abs(scrollTop - archiveScrollTop);
-  if (!distance) return;
-  const now = performance.now();
-  const elapsed = Math.max(16, Math.min(64, now - archiveScrollTime));
-  const scale = 1 - Math.min(.15, .025 + .05 * distance / elapsed);
-  archiveScrollTop = scrollTop;
-  archiveScrollTime = now;
-  archiveViewport.classList.add('is-scrolling');
-  archiveViewport.style.setProperty('--archive-scroll-scale', scale.toFixed(3));
-  clearTimeout(archiveScrollTimer);
-  archiveScrollTimer = setTimeout(settleArchiveCovers, 110);
-}, {passive:true});
-function renderArchive(resetPosition = false, focusedId) {
-  const query = normalize($('#search').value);
-  const filter = $('#filter').value;
-  const {scrollTop} = archiveViewport;
-  archiveEntries = state.nodes.filter(entry => {
-    const work = art(entry.id);
-    if (!work) return false;
-    const match = normalize([work.title,work.creator,...(work.aliases||[]),entry.note,entry.encounter].join(' ')).includes(query);
-    return match && (!filter || filter === 'demo-songs' && demoSongIds.has(entry.id) || filter === category(work.type) || filter === entry.status || (filter==='favorite' && entry.favorite));
-  });
-  const count = archiveEntries.length;
-  archiveList.style.setProperty('--wall-columns', Math.max(1,Math.min(count,4)));
-  archiveList.style.setProperty('--wall-columns-small', Math.max(1,Math.min(count,2)));
-  archiveList.classList.toggle('empty-archive', !count);
-  archiveList.replaceChildren();
-  let focusedTile;
-  for (const [index,entry] of archiveEntries.entries()) {
-    const work = art(entry.id);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'archive-tile';
-    button.innerHTML = cover(work,'',index < 12 ? 'eager' : 'lazy') + `<span class="archive-caption"><strong>${esc(work.title)}</strong><small>${esc(archiveMeta(work))}</small></span>`;
-    watchCover(button, work);
-    button.onclick = () => openArchiveViewer(index);
-    if (entry.id === focusedId) focusedTile = button;
-    archiveList.append(button);
-  }
-  if (!count) {
-    const message = document.createElement('p');
-    message.className = 'archive-empty';
-    message.textContent = state.nodes.length ? 'No matching stars.' : 'Your archive is empty.';
-    archiveList.append(message);
-  }
-  $('#archive-status').textContent = `${count} ${count === 1 ? 'artwork' : 'artworks'}`;
-  $('#archive-hint').hidden = archiveViewport.scrollHeight - archiveViewport.clientHeight <= 1;
-  archiveViewport.scrollTop = resetPosition ? 0 : scrollTop;
-  settleArchiveCovers();
-  if (focusedId) (focusedTile || $('#search')).focus({preventScroll:true});
-}
-$('#search').oninput = () => renderArchive(true);
-$('#filter').onchange = () => renderArchive(true);
-
-function openArchiveViewer(index) {
-  const work = art(archiveEntries[index].id);
-  viewedArtwork = index;
-  const frame = $('#archive-viewer-image');
-  frame.innerHTML = cover(work, 'gallery-cover');
-  watchCover(frame, work);
-  $('#archive-viewer-title').textContent = work.title;
-  $('#archive-viewer-meta').textContent = archiveMeta(work);
-  $('#archive-viewer-count').textContent = `${index + 1} / ${archiveEntries.length}`;
-  $('#archive-prev').disabled = $('#archive-next').disabled = archiveEntries.length < 2;
-  if (!archiveViewer.open) archiveViewer.showModal();
-}
-function stepArtwork(direction) {
-  const count = archiveEntries.length;
-  if (count > 1) openArchiveViewer((viewedArtwork + direction + count) % count);
-}
-$('#archive-prev').onclick = () => stepArtwork(-1);
-$('#archive-next').onclick = () => stepArtwork(1);
-$('#archive-viewer-close').onclick = () => archiveViewer.close();
-$('#archive-view-record').onclick = () => {
-  archiveViewer.close();
-  show(archiveEntries[viewedArtwork].id);
-};
-archiveViewer.addEventListener('keydown', event => {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-  event.preventDefault();
-  stepArtwork(event.key === 'ArrowLeft' ? -1 : 1);
-});
-archiveViewer.addEventListener('click', event => {
-  if (event.target === archiveViewer) {
-    const bounds = archiveViewer.getBoundingClientRect();
-    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) archiveViewer.close();
-  }
-});
-
-let archivePan;
-archiveViewport.addEventListener('pointerdown', event => {
-  if (event.pointerType !== 'mouse' || event.button !== 0 || archiveViewport.scrollHeight <= archiveViewport.clientHeight) return;
-  archivePan = {
-    id:event.pointerId, x:event.clientX, y:event.clientY, top:archiveViewport.scrollTop, moved:false
-  };
-});
-archiveViewport.addEventListener('pointermove', event => {
-  if (!archivePan || event.pointerId !== archivePan.id) return;
-  const dy = event.clientY - archivePan.y;
-  if (!archivePan.moved && Math.hypot(event.clientX-archivePan.x,dy) < 7) return;
-  if (!archivePan.moved) {
-    archiveViewport.setPointerCapture(event.pointerId);
-    archiveViewport.classList.add('is-panning');
-    archivePan.moved = true;
-  }
-  archiveViewport.scrollTop = archivePan.top - dy;
-});
-function stopArchivePan(event) {
-  if (!archivePan || event.pointerId !== archivePan.id) return;
-  archivePan = null;
-  archiveViewport.classList.remove('is-panning');
-}
-for (const type of ['pointerup','pointercancel','lostpointercapture']) archiveViewport.addEventListener(type,stopArchivePan);
-archiveViewport.addEventListener('pointerleave', event => {
-  if (!archivePan?.moved) stopArchivePan(event);
-});
-
-const addDialog = $('#add-dialog');
-const addForm = $('#add-form');
-let searchRequest;
-function openAdd() {
-  $('#search-form').reset();
-  resetAddResults();
-  addDialog.showModal();
-}
-function resetAddResults() {
-  searchRequest?.abort();
-  addCandidate = null;
-  addForm.reset();
-  addForm.classList.add('hidden');
-  $('#search-results').replaceChildren();
-}
-$('#add-open').onclick = openAdd;
-$('#first-star').onclick = openAdd;
-$('#add-dialog .close').onclick = () => addDialog.close();
-addDialog.addEventListener('close', () => {
-  searchRequest?.abort();
-  delayPlanetRotation();
-});
-$('#work-query').oninput = resetAddResults;
-$('#work-kind').onchange = resetAddResults;
-$('#catalog-creator').oninput = resetAddResults;
-function chooseAdd(work) {
-  addCandidate = work;
-  addForm.classList.remove('hidden');
-  $('#manual-fields').classList.toggle('hidden', Boolean(work));
-  addForm.elements.title.required = !work;
-  if (!work) addForm.elements.title.value = safeUrl($('#work-query').value) ? '' : $('#work-query').value.trim();
-  if (!work) addForm.elements.creator.value = $('#catalog-creator').value.trim();
-  if (!work) addForm.elements.url.value = safeUrl($('#work-query').value);
-  $('#add-preview').innerHTML = work
-    ? `<div class="add-match">${cover(work)}<div><p class="work-kicker">${esc(kindLabel(work.type))}</p><h3>${esc(work.title)}</h3>${workInfo(work)}</div></div>`
-    : '<h3>New record</h3>';
-  if (work) watchCover(addForm, work);
-  (work ? addForm.elements.encounter : addForm.elements.title).focus();
-}
-$('#manual').onclick = () => chooseAdd(null);
-function resultButtons(works, container) {
-  for (const work of works) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'catalog-result';
-    button.innerHTML = `<strong>${esc(work.title)}</strong><small>${esc([kindLabel(work.type),work.creator,work.year,work.edition].filter(Boolean).join(' · '))}</small>`;
-    button.onclick = () => chooseAdd(work);
-    container.append(button);
-  }
-}
-$('#search-form').onsubmit = event => {
-  event.preventDefault();
-  resetAddResults();
-  const text = $('#work-query').value.trim();
-  const kind = $('#work-kind').value;
-  const creator = $('#catalog-creator').value.trim();
-  const query = normalize(text);
-  if (!query) return;
-  const matches = catalog.filter(work => (!creator || normalize(work.creator).includes(normalize(creator))) && (!kind || work.type===kind || kind==='Theme' && category(work.type)==='Themes') &&
-    (safeUrl(text) && (work.source===safeUrl(text) || work.spotify===safeUrl(text) || work.url===safeUrl(text)) ||
-    !safeUrl(text) && normalize([work.title,work.creator,...(work.aliases||[])].join(' ')).includes(query)));
-  const results = $('#search-results');
-  resultButtons(matches.slice(0,8), results);
-  if (!matches.length) results.textContent = 'No match in the local catalog.';
-  if (['Song','Album'].includes(kind) && !safeUrl(text)) {
-    const online = document.createElement('button');
-    online.className = 'pill';
-    online.textContent = 'Search MusicBrainz';
-    online.onclick = () => searchMusicBrainz(text,kind,creator,online);
-    results.append(online);
-  }
-};
-async function searchMusicBrainz(query, kind, creator, button) {
-  searchRequest?.abort();
-  const request = new AbortController();
-  searchRequest = request;
-  button.disabled = true;
-  const type = kind === 'Song' ? 'recording' : 'release-group';
-  const status = document.createElement('p');
-  status.textContent = 'Searching MusicBrainz…';
-  if (button.nextElementSibling?.classList.contains('music-search-status')) button.nextElementSibling.remove();
-  status.className = 'music-search-status';
-  button.after(status);
-  const timer = setTimeout(() => request.abort('timeout'), 9000);
-  try {
-    const quoted = value => '"' + value.replace(/["\\]/g, character => '\\' + character) + '"';
-    const titleField = kind === 'Song' ? 'recording' : 'releasegroup';
-    const terms = titleField + ':' + quoted(query) + (creator ? ' AND artist:' + quoted(creator) : '');
-    const params = new URLSearchParams({query:terms, fmt:'json', limit:'6'});
-    const response = await fetch('https://musicbrainz.org/ws/2/' + type + '/?' + params,{signal:request.signal});
-    if (!response.ok) throw Error('Catalog unavailable');
-    const payload = await response.json();
-    const works = (payload[type+'s'] || []).map(result => ({
-      id:'mb:' + result.id, title:result.title, type:kind, tags:[],
-      creator:(result['artist-credit'] || []).map(credit => credit.name + (credit.joinphrase || '')).join(''),
-      year:(result['first-release-date'] || '').slice(0,4),
-      edition:result.disambiguation || result.releases?.[0]?.title || '',
-      source:'https://musicbrainz.org/' + type + '/' + result.id
-    }));
-    status.textContent = works.length ? 'MusicBrainz results' : 'No MusicBrainz matches.';
-    resultButtons(works,$('#search-results'));
-  } catch {
-    if (button.isConnected) {
-      const fallback = new URL('https://musicbrainz.org/search');
-      fallback.search = new URLSearchParams({query:[query,creator].filter(Boolean).join(' '),type,method:'indexed'});
-      status.innerHTML = 'MusicBrainz is unavailable. ' + link(fallback.href, 'Search on MusicBrainz') + ' or enter the work manually.';
-      button.disabled = false;
-    }
-  } finally {
-    clearTimeout(timer);
-    if (button.disabled) button.remove();
-  }
-}
-addForm.onsubmit = event => {
-  event.preventDefault();
-  const fields = new FormData(addForm);
-  const title = fields.get('title').trim();
-  const type = $('#work-kind').value || 'Song';
-  if (!addCandidate && !title) return addForm.elements.title.focus();
-  if (!addCandidate && !$('#work-kind').value) {
-    toast('Choose a category for this star');
-    return $('#work-kind').focus();
-  }
-  const picked = addCandidate || {id:'custom:'+crypto.randomUUID(),title,type,creator:fields.get('creator').trim(),year:fields.get('year').trim(),tags:[],image:safeUrl(fields.get('image')),url:safeUrl(fields.get('url'))};
-  if (has(picked.id)) {
-    addDialog.close();
-    setView('universe');
-    return show(picked.id);
-  }
-  if (!art(picked.id)) { state.custom.push(picked); catalog.push(picked); }
-  const entry = add(picked.id);
-  entry.note = fields.get('note');
-  entry.encounter = fields.get('encounter');
-  entry.reflection = fields.has('reflection');
-  entry.status = fields.has('experienced') ? 'experienced' : 'want';
-  save();
-  addDialog.close();
-  setView('universe');
-  show(picked.id);
-};
-
-const themePatterns = [
-  ['Beijing', /\bbeijing\b|北京/i], ['Hong Kong', /hong kong|香港/i],
-  ['The 1990s', /\b199\d\b|\b90s\b|90年代|九十年代/i], ['After dark', /\b(night|midnight|evening)\b|深夜|夜晚/i],
-  ['On the road', /\b(driving|road trip|drive)\b|开车|開車|公路/i],
-  ['Rain', /\b(rain|rainy)\b|雨/i], ['Dream pop', /dream pop|梦幻流行|夢幻流行/i],
-  ['Solitude', /\b(alone|solitude|lonely)\b|孤独|孤獨|独处/i]
-];
-function findThreads() {
-  const drafts = [];
-  for (const [theme, pattern] of themePatterns) {
-    const evidence = state.nodes.flatMap(entry => {
-      const work = art(entry.id);
-      if (!work || work.themeKey) return [];
-      const facts = [work.title,work.year,work.description,...(work.tags || [])];
-      const personal = entry.reflection === false ? [] : [entry.note,entry.encounter];
-      const matches = [];
-      if (facts.some(value => pattern.test(String(value || '')))) matches.push('Work information');
-      if (personal.some(value => pattern.test(String(value || '')))) matches.push('Your record');
-      return matches.length ? [{id:entry.id, basis:matches.join(' + ')}] : [];
+const PAGES = {};
+/* ------------------------------------------------------------------ home: all stars, one in focus, or one category */
+PAGES.home = {
+  bg:'home', nav:'home', close:null,
+  html:() => `<section class="tag" aria-label="Star in focus" aria-live="polite"></section><section class="kind" aria-label="One category" hidden></section>
+<nav class="sr" aria-label="All stars">${Store.ids().map(id => `<a href="#near-${id}">${esc(T(id))}</a>`).join('')}</nav>
+<footer class="foot"><p class="counts"><span><b data-n></b><i data-nw style="font-style:normal"></i></span><span><b data-l></b><i data-lw style="font-style:normal"></i></span></p>
+<div class="cats on">${CATS.map(c => `<button data-cat="${c}" aria-pressed="false">${c}</button>`).join('')}</div>
+<div class="tools on">
+<input type="range" min="60" max="220" value="100" aria-label="Zoom"><button data-re class="away">Recenter</button><button data-pause>Pause</button></div></footer>`,
+  mount(p,r) {
+    const el = p.el, range = $('input[type=range]',el);
+    $$('[data-cat]',el).forEach(b => b.onclick = () => go(cur.view === 'cat' && cur.id === b.dataset.cat.toLowerCase() ? 'home' : 'cat-' + b.dataset.cat.toLowerCase()));
+    $('.sr',el).addEventListener('click',event => {
+      const link = event.target.closest('a');
+      if (!link || cur.view !== 'cat') return;
+      event.preventDefault();
+      this.tap(link.hash.slice(6));
     });
-    if (evidence.length >= 2 && !state.nodes.some(entry => art(entry.id)?.themeKey === theme)) drafts.push({theme,evidence});
-  }
-  return drafts.sort((a,b) => b.evidence.length-a.evidence.length);
-}
-function renderCollections() {
-  const list = $('#collection-list');
-  list.replaceChildren();
-  $('#collection-draft').replaceChildren();
-  const collections = state.nodes.filter(entry => art(entry.id)?.themeKey);
-  for (const entry of collections) {
-    const button = document.createElement('button');
-    button.className = 'catalog-result';
-    button.textContent = art(entry.id).title;
-    button.onclick = () => show(entry.id);
-    list.append(button);
-  }
-  if (!collections.length) list.textContent = 'No saved collections yet.';
-}
-function renderDraft(index) {
-  const draft = curationDrafts[index];
-  const box = $('#collection-draft');
-  if (!draft) { box.textContent = 'No shared thread yet. A theme needs evidence across at least two saved stars.'; return; }
-  box.innerHTML = `<form class="collection-editor">
-    <label>Collection title<input name="title" value="${esc(draft.theme)}" required maxlength="160"></label>
-    <p>These records share a reference to ${esc(draft.theme)}.</p>
-    <div>${draft.evidence.map(item => `<label class="check"><input name="member" type="checkbox" value="${esc(item.id)}" checked> ${esc(art(item.id).title)}<small>${esc(item.basis)}</small></label>`).join('')}</div>
-    <div class="row"><button class="pill light">Save collection</button>${curationDrafts.length>1?'<button type="button" class="pill" id="next-draft">Another thread</button>':''}<button type="button" class="pill" id="close-draft">Close</button></div>
-    <p role="status" id="draft-status"></p>
-  </form>`;
-  $('#close-draft').onclick = () => box.replaceChildren();
-  if ($('#next-draft')) $('#next-draft').onclick = () => renderDraft((index+1)%curationDrafts.length);
-  box.querySelector('form').onsubmit = event => {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const members = fields.getAll('member').filter(has);
-    const title = fields.get('title').trim();
-    if (members.length < 2 || !title) {
-      $('#draft-status').textContent = 'Give this collection a title and choose at least two works.';
-      return;
-    }
-    const work = {id:'collection:'+crypto.randomUUID(),title,type:'Theme',creator:'',tags:[],themeKey:draft.theme,description:'A collection you confirmed from a shared reference to ' + draft.theme + '.'};
-    state.custom.push(work); catalog.push(work); add(work.id);
-    for (const id of members) rememberLink(work.id,id,{
-      kind:'interpretive', label:'Collection member', description:'Shared reference to ' + draft.theme + ' · ' + draft.evidence.find(item => item.id===id).basis
-    });
-    save(); renderCollections(); show(work.id);
-  };
-}
-function renderPending() {
-  const box = $('#collection-draft');
-  box.replaceChildren();
-  for (const item of state.pending.filter(item => art(item.id) && !has(item.id) && has(item.parent))) {
-    const button = document.createElement('button');
-    button.className = 'catalog-result';
-    button.textContent = art(item.id).title + ' · From ' + art(item.parent).title;
-    button.onclick = () => openCandidate(item);
-    box.append(button);
-  }
-  if (!box.children.length) box.textContent = 'Nothing saved for later.';
-}
-$('#make-collection').onclick = () => { curationDrafts = findThreads(); renderDraft(0); };
-$('#show-pending').onclick = renderPending;
-function migrateRelationStars() {
-  const isRelation = id => art(id)?.type === 'Connection' || id.startsWith('branch:');
-  const retired = state.nodes.filter(entry => isRelation(entry.id));
-  if (!retired.length) return;
-  const links = [...state.links];
-  const branches = [...state.branches];
-  for (const entry of retired) {
-    const descriptor = branches.find(relation => relation.id === entry.id);
-    const neighbors = links.filter(edge => edge.includes(entry.id))
-      .map(edge => edge.find(id => id !== entry.id))
-      .filter(id => has(id) && !isRelation(id));
-    const parent = descriptor?.parent || neighbors[0];
-    if (!parent || !has(parent) || isRelation(parent)) continue;
-    const title = descriptor?.label || art(entry.id).title;
-    const known = related(parent).filter(item => item.relation.label === title && has(item.id) && !isRelation(item.id));
-    const targets = neighbors.filter(id => id !== parent);
-    for (const id of new Set([...targets, ...known.map(item => item.id)])) {
-      const relation = known.find(item => item.id === id)?.relation;
-      rememberLink(parent,id,{
-        label:title, kind:relation?.kind || 'interpretive',
-        description:relation?.description || descriptor?.description || 'Recovered from your earlier universe.',
-        source:relation?.source || descriptor?.source || ''
-      });
-    }
-    if (entry.note) {
-      const record = node(parent);
-      const note = title + ' (earlier connection note)\n' + entry.note;
-      record.note = [record.note,note].filter(Boolean).join('\n\n');
-    }
-  }
-  state.retiredRelations = [...(state.retiredRelations || []), ...retired.map(entry => ({
-    ...entry, work:art(entry.id), relationship:branches.find(relation => relation.id === entry.id)
-  }))];
-  state.nodes = state.nodes.filter(entry => !isRelation(entry.id));
-  state.links = state.links.filter(edge => edge.every(id => !isRelation(id)));
-  state.branches = state.branches.filter(relation => !isRelation(relation.id) && !isRelation(relation.parent));
-  state.pending = state.pending.filter(entry => !isRelation(entry.id) && !isRelation(entry.parent));
-  state.custom = state.custom.filter(work => !isRelation(work.id));
-  catalog = catalog.filter(work => !isRelation(work.id));
-}
-function installDemo() {
-  migrateRelationStars();
-  initializePlanetPositions();
-  if (!state.demoInstalled) {
-    const existing = new Set(state.nodes.map(entry => entry.id));
-    for (const record of D.demoStars) {
-      const [id,,,,note] = record;
-      const entry = add(id);
-      if (!existing.has(id)) entry.status = 'experienced';
-      if (note && !entry.note.includes(note)) entry.note = [entry.note,note].filter(Boolean).join('\n\n');
-    }
-    for (const {from,to,...relation} of D.demoLinks) {
-      if (!state.branches.some(edge => (edge.parent === from && edge.id === to) || (edge.id === from && edge.parent === to))) {
-        rememberLink(from,to,relation);
+    /* Recenter is only there once the sky has been moved */
+    p.off = setInterval(() => $('[data-re]',el).classList.toggle('away',!Sky.moved()),300); p.leave = () => clearInterval(p.off); range.oninput = () => Sky.zoom(range.value/100); Sky.onzoom = z => range.value = z*100;
+    $('[data-re]',el).onclick = () => { range.value = 100; go('home'); Sky.home(); }; $('[data-pause]',el).onclick = e => { Sky.S.paused = !Sky.S.paused; e.currentTarget.textContent = Sky.S.paused ? 'Play' : 'Pause'; };
+    $('[data-pause]',el).textContent = Sky.S.paused ? 'Play' : 'Pause'; Sky.setTag($('.tag',el)); p.first = true; this.update(p,r); Move.rise($$('.foot>*',el),introDelay,90);
+  },
+  camera(r,o) {
+    const saved = r.camera;
+    const zoom = saved?.zoom ?? (['home','cat'].includes(Sky.S.place) ? Sky.S.zoom : 1);
+    const cat = r.view === 'cat' ? CATS.find(c => c.toLowerCase() === r.id) : null;
+    Sky.go(cat ? 'cat' : 'home', {...o, cat, focus:r.view === 'near' ? r.id : null, saved});
+    Sky.zoom(zoom);
+  },
+  update(p,r) {
+    const el = p.el, tag = $('.tag',el), kind = $('.kind',el), cat = r.view === 'cat' ? CATS.find(c => c.toLowerCase() === r.id) : null, ids = Store.ids().filter(id => !cat || Store.work(id).cat === cat), nl = Store.s.links.length;
+    Move.tick($('[data-n]',el),Store.ids().length); Move.tick($('[data-l]',el),nl); $('[data-nw]',el).textContent = Store.ids().length === 1 ? 'star' : 'stars'; $('[data-lw]',el).textContent = nl === 1 ? 'connection' : 'connections'; $$('[data-cat]',el).forEach(b => b.setAttribute('aria-pressed',String(b.dataset.cat === cat))); $('input[type=range]',el).value = Sky.S.zoom*100;
+    if (r.view === 'near') { const id = r.id, w = Store.work(id), n = Store.near(id).length, [a,b] = shape(w); tag.hidden = false; tag.removeAttribute('data-set');
+      tag.innerHTML = `${Store.cover(id) ? `<a class="on" href="#star-${id}" aria-label="Open this star" style="flex:none">${coverImg(id,`width:${Math.min(236,Math.round(168*a/b))}px`)}</a>` : ''}<div class="on"><h1 class="${isZh(w.title) ? 'zh' : ''}" style="font-size:${w.title.length > 12 ? 48 : 68}px">${esc(w.title)}</h1><span class="m">${esc(Store.by(id))}</span><br><span class="m">${plural(n,'connection')}</span><span style="display:flex;gap:28px;line-height:44px;height:34px"><a class="u" href="#star-${id}">Open</a><a class="u" href="#explore-${id}">Explore</a></span></div>`;
+      const d = p.first && page === null ? 520 : 260; Move.title($('h1',tag),d); Move.rise($$('div>span',tag),d+70,50);
+    } else { tag.hidden = true; tag.innerHTML = ''; }
+    if (cat) { kind.hidden = false; kind.className = 'kind on'; kind.innerHTML = `<h1>${cat}</h1><div>${ids.map(id => `<div class="one" data-id="${id}"><button aria-pressed="false"><b>${esc(T(id))}</b><span>${esc(Store.by(id))}</span></button></div>`).join('') || `<p style="font-size:20px;letter-spacing:-.03em;line-height:28px">No ${cat.toLowerCase()} here yet.</p><a class="u l44" href="#add">Add the first one</a>`}</div><a class="m" href="#home" style="align-self:flex-start">Show all stars</a>`;
+      const list = $('div',kind);
+      function bindRow(row) {
+        const button = $('button',row);
+        button.onclick = () => PAGES.home.tap(row.dataset.id);
+        button.onpointerenter = event => {
+          if (event.pointerType !== 'touch') Sky.S.hover = row.dataset.id;
+        };
+        button.onpointerleave = () => Sky.S.hover = null;
+        button.onfocus = () => { if (button.matches(':focus-visible')) Sky.S.hover = row.dataset.id; };
+        button.onblur = () => Sky.S.hover = null;
       }
-    }
-    state.demoInstalled = true;
-  }
-  save();
-}
-installDemo();
-counts();
-document.body.dataset.view = view;
-/* Curated contextual matching, with history, liked tags and saved-universe signals. */
-let queue=[], currentContext=[], showingSaved=false;
-const aliases={rain:['rain','rainy','raining','雨'],night:['night','evening','dark','夜'],calm:['calm','quiet','slow','relax','peaceful','安静'],nostalgic:['nostalgic','nostalgia','memory','remember','怀旧'],lonely:['lonely','alone','sad','孤独'],walking:['walk','walking','wandering','走'],city:['city','urban','城市'],happy:['happy','joy','sunny','开心'],energetic:['energy','energetic','run','running','workout'],dreamy:['dream','dreamy','float','梦'],focus:['focus','study','work','专注'],reading:['read','reading','book'],instrumental:['instrumental','piano','无歌词'],romantic:['romantic','love','爱'],cinematic:['cinematic','film','movie']};
+      p.peek = id => {
+        Sky.S.peek = id;
+        Sky.S.hover = null;
+        kind.classList.toggle('picked',Boolean(id));
+        $('.outside',list)?.remove();
+        if (id && !ids.includes(id)) {
+          list.insertAdjacentHTML('afterbegin', `<div class="one outside" data-id="${esc(id)}"><button><b>${esc(T(id))}</b><span>${esc(Store.work(id).cat)}</span></button></div>`);
+          bindRow(list.firstElementChild);
+        }
+        for (const row of $$('.one',list)) {
+          const selected = row.dataset.id === id;
+          row.classList.toggle('sel',selected);
+          $('button',row).setAttribute('aria-pressed',String(selected));
+          $('a',row)?.remove();
+          if (selected) row.insertAdjacentHTML('beforeend',`<a class="u" href="#star-${esc(id)}">Open</a>`);
+        }
+      };
+      $$('.one',kind).forEach(bindRow);
+      p.peek(Sky.S.peek || null);
+      Move.title($('h1',kind),120); Move.rise($$('.one,.kind>div>p,.kind>div>a,.kind>a',kind.parentNode),260,45);
+    } else { kind.hidden = true; kind.innerHTML = ''; }
+    p.first = false;
+  },
+  tap(id) {
+    if (cur.view === 'cat') {
+      if (id && id === Sky.S.peek) go('star-' + id);
+      else page.peek(id || null);
+    } else if (id) {
+      go((cur.view === 'near' && cur.id === id ? 'star-' : 'near-') + id);
+    } else if (cur.view === 'near') go('home');
+  },
+  slot:(p,id) => $('.tag [data-cover="' + id + '"]',p.el)
+};
+let introDelay = 120;
 
-function recommend(){showingSaved=false;const text=$('#context').value.toLowerCase();currentContext=Object.keys(aliases).filter(k=>aliases[k].some(v=>text.includes(v)));const likedTags=state.likes.flatMap(id=>art(id)?.tags||[]),universeTags=state.nodes.flatMap(n=>art(n.id)?.tags||[]);const recent=state.history.slice(-12).map(h=>h.id);queue=catalog.filter(a=>a.type==='Song').map(a=>{const matches=a.tags.filter(t=>currentContext.includes(t));const affinity=a.tags.filter(t=>likedTags.includes(t)).length*.6+a.tags.filter(t=>universeTags.includes(t)).length*.12;return{a,matches,score:matches.length*3+affinity+(state.preferences.discovery&&!has(a.id)?2:0)-(recent.includes(a.id)?4:0)+Math.random()*.5};}).sort((a,b)=>b.score-a.score);renderTracks();}
-function renderTracks(){const box=$('#tracks');box.replaceChildren();queue.slice(0,showingSaved?queue.length:1).forEach(({a,matches},i)=>{const div=document.createElement('article');div.className='track';div.innerHTML=`<h3>${esc(a.title)}</h3><p>${esc(a.creator)}</p><div class="row"><a href="https://open.spotify.com/search/${encodeURIComponent(a.creator+' '+a.title)}" target="_blank" rel="noopener noreferrer">Spotify ↗</a></div>`;const actions=div.querySelector('.row');[['like',state.likes.includes(a.id)?'♥ Liked':'♡ Like'],['skip','Skip'],['save',state.savedSongs.includes(a.id)?'Saved':'Save song'],['add',has(a.id)?'In your universe':'＋ Add to universe']].forEach(([action,label])=>{const b=document.createElement('button');b.className='pill';b.textContent=label;b.onclick=()=>{if(action==='like'){state.likes=state.likes.includes(a.id)?state.likes.filter(id=>id!==a.id):[...state.likes,a.id];}if(action==='skip'){state.history.push({id:a.id,action:'skip',at:Date.now()});queue=queue.filter(q=>q.a.id!==a.id);}if(action==='save'&&!state.savedSongs.includes(a.id)){state.savedSongs.push(a.id);toast('Saved for another moment.');}if(action==='add'){add(a.id);toast('Song added to your universe.');}save();renderTracks();};actions.append(b);});box.append(div);});}
-$('#saved-tracks').onclick=()=>{showingSaved=true;queue=state.savedSongs.map(id=>({a:art(id),matches:[]})).filter(q=>q.a);renderTracks();if(!queue.length)$('#tracks').textContent='No saved songs yet. Find a soundtrack and save something for later.';};
-$('#dj-form').onsubmit=e=>{e.preventDefault();recommend();queue.slice(0,1).forEach(q=>state.history.push({id:q.a.id,action:'recommended',at:Date.now()}));state.history=state.history.slice(-150);save();};document.querySelectorAll('[data-mood]').forEach(b=>b.onclick=()=>{$('#context').value=b.dataset.mood;$('#dj-form').requestSubmit();});
-$('#mix-button').onclick=()=>$('#dj-form').requestSubmit();
-$('#crossfader').value=state.preferences.discovery?65:25;$('#crossfader').oninput=e=>{state.preferences.discovery=Number(e.target.value)>50;save();};
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
-$('#voice').onclick=()=>{if(!Speech){$('#voice-status').textContent='Voice input isn’t supported in this browser. Type your moment above.';return;}if(recognition){recognition.stop();return;}recognition=new Speech();recognition.lang=navigator.language||'en-US';recognition.interimResults=true;recognition.onresult=e=>{$('#context').value=Array.from(e.results).map(r=>r[0].transcript).join(' ');};recognition.onstart=()=>{$('#voice').textContent='●';$('#voice-status').textContent='Listening. Speak about your moment.';};recognition.onerror=e=>{$('#voice-status').textContent='Voice input unavailable ('+e.error+'). You can still type your moment.';};recognition.onend=()=>{recognition=null;$('#voice').textContent='◉';};try{recognition.start();}catch{recognition=null;$('#voice-status').textContent='Voice could not start. Please use text input.';}};
-/* Native Canvas 3D: world coordinates → yaw/pitch → perspective; far-to-near rendering. */
-const canvas=$('#universe'),ctx=canvas.getContext('2d');let width=0,height=0,projected=[],hover=null,clock=0,last=0;
-const starFontFamily = getComputedStyle(canvas).fontFamily;
-const starControls = [...document.querySelectorAll('header,#category-legend,#universe-meta,#orbit-controls,#explore-options,#universe-preview')];
-let controlBounds = [];
-let measureControls = true;
-const controlObserver = new ResizeObserver(() => { measureControls = true; });
-for (const control of starControls) controlObserver.observe(control);
-window.addEventListener('resize', () => { measureControls = true; });
-const coverPreview = $('#universe-preview');
-let previewWorkId = null;
-let pendingPreview = null;
-coverPreview.onclick = () => { if (node(previewWorkId)) show(previewWorkId); };
-let labelSlots = new Map();
-const labelOffsets = [[0,1],[0,-1],[.38,1],[-.38,1],[.38,-1],[-.38,-1],[1,0],[-1,0],[.78,.68],[-.78,.68],[.78,-.68],[-.78,-.68]];
-const starParticles = Array.from({length:214},(_,index) => {
-  const variation = ((index+1)*.754877666) % 1;
-  return {
-    angle:index*goldenAngle,
-    radius:index%3 ? .48+.46*variation : .12+.72*Math.sqrt(variation),
-    phase:index*1.31,
-    size:.52+.76*variation,
-    facet:index%7===0
-  };
-});
-const interiorCount = 180;
-const planetInterior = Array.from({length:interiorCount},(_,index) => ({
-  ...sphericalPoint(index*goldenAngle, 1-2*((index*.754877666)%1), planetRadius*.89*Math.cbrt((index+.5)/interiorCount)),
-  size:.64
-}));
-const planetPointer = {x:0,y:0,toX:0,toY:0,present:false,amount:0};
-
-function pointerInfluence(x,y,radius) {
-  if (planetPointer.amount < .005) return 0;
-  const proximity = Math.max(0,1-Math.hypot(x-planetPointer.x,y-planetPointer.y)/radius);
-  return planetPointer.amount*proximity*proximity*(3-2*proximity);
-}
-
-function updatePlanetPointer(dt) {
-  const follow = reducedMotion.matches ? 1 : 1-Math.exp(-dt/70);
-  const engaged = planetPointer.present && !drag && !details.open && !addDialog.open;
-  planetPointer.x += (planetPointer.toX-planetPointer.x)*follow;
-  planetPointer.y += (planetPointer.toY-planetPointer.y)*follow;
-  planetPointer.amount += ((engaged?1:0)-planetPointer.amount)*follow;
-}
-
-function projection() {
-  const yaw = camera.ry + planetAngle;
-  const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
-  const sinPitch = Math.sin(camera.rx), cosPitch = Math.cos(camera.rx);
-  const sinRoll = Math.sin(-.12), cosRoll = Math.cos(-.12);
-  const centerY = height*.52;
-  const availableHeight = Math.max(110,height - (width < 750 ? 280 : 202));
-  const fit = Math.min(width*.87,availableHeight)/(planetRadius*2.12);
-  const distance = 880;
-  return point => {
-    const x = point.x-focus.x, y = point.y-focus.y, z = point.z-focus.z;
-    const turnedX = x*cosYaw + z*sinYaw;
-    const turnedZ = z*cosYaw - x*sinYaw;
-    const turnedY = y*cosPitch - turnedZ*sinPitch;
-    const depth = y*sinPitch + turnedZ*cosPitch;
-    const scale = distance/Math.max(160,distance+depth)*camera.zoom*fit;
-    const nearness = Math.max(0,Math.min(1,(1-depth/planetRadius)*.5));
-    return {
-      x:width*.5+(turnedX*cosRoll-turnedY*sinRoll)*scale,
-      y:centerY+(turnedX*sinRoll+turnedY*cosRoll)*scale,
-      z:depth,scale,nearness
+/* ------------------------------------------------------------------ star page */
+const LONG = 420;
+PAGES.star = {
+  bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id),
+  cover:id => { const w = Store.work(id), [a,b] = shape(w); return [a,b,w.cat === 'Themes' ? 46 : 8]; },
+  camera(r,o) { Sky.go('star',{...o,focus:r.id,lock:true,cover:Store.cover(r.id) || Store.work(r.id).cat === 'Themes' ? this.cover(r.id) : [60,60,6]}); Sky.S.lit = Math.min(1,Store.s.stars[r.id].note.length/170); },
+  html(r) {
+    const id = r.id, w = Store.work(id), [a,b] = shape(w), c = Store.cover(id), th = w.cat === 'Themes', pic = `<input class="sr" type="file" accept="image/*">`;
+    return `<figure class="spot" style="width:${a}px;height:${b}px">${c ? coverImg(id,'width:100%;height:100%','cover',w.title) : th ? `<label class="blank" style="width:100%;height:100%">Add a photo${pic}</label>` : ''}${c && th ? `<label class="under u">Edit photo${pic}</label>` : ''}</figure>
+<div class="side on"><section><div class="fold fade" data-rest><div><div data-up style="display:flex;justify-content:space-between;gap:24px" class="m"><span>${esc(w.kind)}</span><span style="display:flex;gap:28px"><button data-del>Delete</button><a class="u" style="color:var(--t)" href="#explore-${id}">Explore</a></span></div>${H1(w.title,88,'huge')}<div data-up data-meta style="display:flex;flex-wrap:wrap;gap:4px 28px"></div><div class="fold shut" data-more><div></div></div></div></div>
+<div class="fold shut" data-small><div style="display:flex;align-items:baseline;justify-content:space-between;gap:24px"><h1 class="${isZh(w.title) ? 'zh' : ''}" style="margin:0;font-size:34px;line-height:1.25;letter-spacing:-.06em">${esc(w.title)}</h1><button data-shut>Done</button></div></div></section>
+<section class="note" data-up aria-label="My note"><div class="ask"><label for="note" data-ask></label><button class="m" data-q>Ask me something else</button><span class="m" role="status" data-saved style="margin-left:auto"></span></div><div class="leaf"><div class="paper"><div aria-hidden="true"></div><textarea id="note" spellcheck="false" placeholder="Start with a place, a person or a feeling."></textarea></div></div><button class="u" data-open style="line-height:32px;margin-top:8px" hidden>Read More</button><p class="m" data-hint style="margin-top:6px"></p></section>
+<section class="words fade" data-up aria-label="Keywords"></section></div>`;
+  },
+  mount(p,r) {
+    const id = r.id, el = p.el, st = Store.s.stars[id], w = Store.work(id), side = $('.side',el), ta = $('textarea',el), ink = $('.paper>div',el), paper = $('.paper',el), ask = ASK[w.cat] || ASK.Themes;
+    let q = 0, editWords = false, editMore = false, more = false, full = false, allWords = false, looking = false, read = Mind.words(id), reading = false, told = '', timer;
+    const genres = () => [...w.genre.filter(g => !st.gDrop.includes(g)),...st.gAdd];
+    const meta = () => { $('[data-meta]',el).innerHTML = `<span>${esc(Store.by(id))}</span><span class="m">${esc(w.cat === 'Themes' ? '' : genres().join(', '))}</span>${w.out ? ext(w.out[0],w.out[1]) : ''}${w.kind === 'Song' && w.out && w.out[0] !== 'Apple Music' ? ext('Apple Music','https://music.apple.com/us/search?term=' + encodeURIComponent(w.by + ' ' + w.title)) : ''}<button class="m" data-mo style="margin-left:auto">${more ? 'Show less' : 'Show more'}</button>`; $('[data-mo]',el).onclick = () => { more = !more; details(); $('[data-more]',el).classList.toggle('shut',!more); meta(); if (more) Move.rise($$('.facts>div,[data-ft]',el),60,30); }; };
+    const details = () => {
+      const box = $('[data-more]>div',el), theme = w.cat === 'Themes', keys = [...new Set([...Object.keys(w.more),...FIELDS[w.cat]])], val = k => st.cr[k] ?? w.more[k] ?? '', mineOnly = theme || w.at === 'hand';
+      box.innerHTML = `<div class="facts"><div role="group"><span class="m">${theme ? 'Kind' : 'Genre'}</span>${looking ? '<span role="status" style="color:var(--glow)">Looking it up</span>' : editMore ? genres().map(g => `<span class="chip">${esc(g)}<button data-gd="${esc(g)}" aria-label="Remove ${esc(g)}">×</button></span>`).join('') + '<form data-gf style="display:flex;gap:12px;padding-top:4px"><input class="ed" placeholder="Add my own" aria-label="Add my own genre"><button>Add</button></form>' : genres().length ? `<span>${esc(genres().join(', '))}</span>` : `<button class="soft" data-fill>${theme ? 'Add it' : 'Not found, add it'}</button>`}</div>${keys.map(k => `<div><span class="m">${esc(k)}</span>${editMore ? `<input class="ed" data-k="${esc(k)}" aria-label="${esc(k)}" value="${esc(val(k))}">` : val(k) ? `<span>${esc(val(k))}</span>` : `<button class="soft" data-fill>${mineOnly || k === 'Hours I spent' ? 'Add mine' : 'Not found, add it'}</button>`}</div>`).join('')}</div><div data-ft class="m" style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px"><span style="flex:1 1 260px">${esc(w.line)}</span>${w.cat !== 'Themes' && w.kind !== 'Person' ? '<button data-look>Look up again</button>' : ''}<button data-ed style="color:var(--t)">${editMore ? 'Done' : 'Edit'}</button></div>`;
+      $$('[data-k]',box).forEach(i => i.oninput = () => { st.cr[i.dataset.k] = i.value; Store.save(); }); $$('[data-gd]',box).forEach(b => b.onclick = () => { const g = b.dataset.gd; st.gAdd.includes(g) ? st.gAdd = st.gAdd.filter(x => x !== g) : st.gDrop.push(g); Store.save(); details(); meta(); });
+      const f = $('[data-gf]',box); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('input',f).value.trim(); if (v) { st.gAdd.push(v); st.gDrop = st.gDrop.filter(x => x !== v); Store.save(); details(); meta(); $('[data-gf] input',box).focus(); } };
+      $$('[data-fill]',box).forEach(b => b.onclick = () => { const k = b.parentNode.firstChild.textContent; editMore = true; details(); const i = $(`[data-k="${CSS.escape(k)}"]`,box) || $('[data-gf] input',box); i && i.focus(); }); $('[data-ed]',box).onclick = () => { editMore = !editMore; details(); };
+      const lk = $('[data-look]',box); if (lk) lk.onclick = async () => { looking = true; details(); try { await enrich(id,true); } catch { Toast('Nothing could be looked up from here'); } looking = false; if (el.isConnected) { details(); meta(); } };
     };
-  };
-}
-
-function drawPlanetAtmosphere(project) {
-  ctx.save();
-  ctx.fillStyle = '#b0e8dc';
-  for (const grain of planetInterior) {
-    const p = project(grain);
-    if (p.x < 0 || p.x > width || p.y < 0 || p.y > height) continue;
-    const size = Math.max(.42,Math.min(1.3,grain.size*p.scale));
-    ctx.globalAlpha = .10+.19*p.nearness;
-    ctx.fillRect(p.x-size/2,p.y-size/2,size,size);
-  }
-  ctx.restore();
-}
-
-function edge(a,b,faint,project) {
-  const energy = Math.min(a.energy,b.energy);
-  const gradient = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-  const bend = project({x:(a.n.x+b.n.x)*.43,y:(a.n.y+b.n.y)*.43,z:(a.n.z+b.n.z)*.43});
-  const dx = b.x-a.x, dy = b.y-a.y;
-  const length = Math.max(1,Math.hypot(dx,dy));
-  const along = Math.max(0,Math.min(1,((planetPointer.x-a.x)*dx+(planetPointer.y-a.y)*dy)/(length*length)));
-  const mid = 1-along;
-  const lineX = mid*mid*a.x + 2*mid*along*bend.x + along*along*b.x;
-  const lineY = mid*mid*a.y + 2*mid*along*bend.y + along*along*b.y;
-  const response = pointerInfluence(lineX,lineY,132);
-  const attached = hover && (a.n.id===hover || b.n.id===hover) ? .16 : 0;
-  const emphasis = a.dimmed && b.dimmed ? .16 : a.dimmed || b.dimmed ? .39 : 1;
-  const alpha = ((faint ? .29 : .16+energy*.20) + response*.38 + attached)*emphasis;
-  const side = ((planetPointer.x-lineX)*(-dy)+(planetPointer.y-lineY)*dx)/length;
-  const offset = reducedMotion.matches ? 0 : -response*Math.min(36,length*.4)*Math.tanh(side/22);
-  gradient.addColorStop(0,`rgba(${a.rgb},${alpha*(.36+.64*a.nearness)})`);
-  gradient.addColorStop(.5,`rgba(176,227,220,${alpha*(.36+response*.38)})`);
-  gradient.addColorStop(1,`rgba(${b.rgb},${alpha*(.36+.64*b.nearness)})`);
-  ctx.strokeStyle = gradient;
-  ctx.lineWidth = (faint ? .65 : .72+energy*.36)+response*.68;
-  ctx.setLineDash(faint ? [2,6] : []);
-  ctx.beginPath();
-  ctx.moveTo(a.x,a.y);
-  ctx.quadraticCurveTo(bend.x-dy/length*offset,bend.y+dx/length*offset,b.x,b.y);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-function glow(x,y,radius,rgb,alpha) {
-  const field = ctx.createRadialGradient(x,y,0,x,y,radius);
-  field.addColorStop(0,`rgba(${rgb},${alpha})`);
-  field.addColorStop(.28,`rgba(${rgb},${alpha*.5})`);
-  field.addColorStop(1,`rgba(${rgb},0)`);
-  ctx.fillStyle = field;
-  ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
-}
-
-function drawStar(p) {
-  const {n,energy,rgb,appear,perspective,spread} = p;
-  if (p.x < -90 || p.x > width+90 || p.y < -90 || p.y > height+90) return;
-  const highlighted = n.id === hover || n.id === selected;
-  const rest = .35;
-  const pulse = n.id === selected && detailTransition ? Math.sin(Math.PI*detailTransition.progress) : 0;
-  const flare = .12+energy*.64+(highlighted ? .24 : 0)+pulse*.36;
-  const bloom = .06+energy*.30+(highlighted ? .07 : 0);
-  const speed = (1-rest)*(.19+energy*.27);
-  const light = .14+.86*p.nearness**1.62;
-  const depthOpacity = n.faint ? Math.max(.5,light)*.74 : Math.max(highlighted ? .48 : 0,light);
-  const emphasis = p.dimmed ? .23 : planetCategory ? 1.30 : 1;
-  const opacity = Math.min(1,depthOpacity*emphasis)*(.35+.65*appear);
-  const count = n.faint ? 49 : Math.round(48+energy*166);
-  const rotation = clock*speed + n.x*.022;
-  const tilt = -.32+Math.sin(n.z*.018)*.43;
-  ctx.save();
-  ctx.translate(p.x,p.y);
-  ctx.rotate(tilt);
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = opacity;
-  glow(0,0,spread*1.5,rgb,bloom);
-
-  const particleColor = `rgb(${rgb})`;
-  ctx.fillStyle = particleColor;
-  for (let index = 0; index < count; index++) {
-    const grain = starParticles[index];
-    const angle = grain.angle + rotation*(.64+.56*grain.radius);
-    const shimmer = .73+.27*Math.sin(grain.phase+clock*(.5+speed));
-    const ribbon = .6+.29*Math.sin(grain.phase);
-    const radius = spread*grain.radius*(1+.12*Math.sin(angle*2+grain.phase));
-    const x = Math.cos(angle)*radius;
-    const y = Math.sin(angle)*radius*ribbon;
-    const size = Math.max(.50,Math.min(2.35,grain.size*perspective*(.92+energy*.53)));
-    ctx.globalAlpha = opacity*shimmer*(.63+energy*.37);
-    ctx.fillRect(x-size/2,y-size/2,size,size);
-    if (grain.facet) {
-      // Tiny separated cool and warm reflections keep the brightest grains translucent.
-      ctx.globalAlpha = opacity*shimmer*flare;
-      ctx.fillStyle = p.dimmed ? '#8f9695' : '#a5c4ff';
-      ctx.fillRect(x-size*.9,y+.42,size*.74,size*.55);
-      ctx.fillStyle = p.dimmed ? '#b9bfbe' : '#ffe5c3';
-      ctx.fillRect(x+size*.18,y-.58,size*.62,size*.56);
-      ctx.fillStyle = '#e8fff9';
-      ctx.fillRect(x,y,size*.78,size*.56);
-      ctx.fillStyle = particleColor;
-    }
-  }
-  ctx.restore();
-}
-
-function draw(ms) {
-  requestAnimationFrame(draw);
-  const dt = Math.min(50,ms-last || 16);
-  last = ms;
-  if ((view !== 'universe' && !(details.open && node(selected))) || document.hidden) return;
-  if (!paused) clock += dt/1000;
-  if (!paused && !planetCategory && !drag && !round && !details.open && !detailTransition && !addDialog.open && ms > resumePlanetAt) {
-    const ease = Math.min(1,(ms-resumePlanetAt)/1000);
-    planetAngle = (planetAngle + planetTurnRate*ease*dt/1000) % (Math.PI*2);
-  }
-  const dpr = Math.min(devicePixelRatio||1,2);
-  width = innerWidth;
-  height = innerHeight;
-  if (canvas.width!==Math.round(width*dpr) || canvas.height!==Math.round(height*dpr)) {
-    canvas.width = Math.round(width*dpr);
-    canvas.height = Math.round(height*dpr);
-  }
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,width,height);
-  for (const key of ['x','y','z']) focus[key] += (target[key]-focus[key])*.035;
-  updatePlanetPointer(dt);
-  const project = projection();
-  if (state.nodes.length) drawPlanetAtmosphere(project);
-
-  const degrees = new Map();
-  const seen = new Set();
-  const stored = state.links.filter(([from,to]) => {
-    const key = [from,to].sort().join('|');
-    if (from===to || seen.has(key) || !has(from) || !has(to)) return false;
-    seen.add(key);
-    for (const id of [from,to]) degrees.set(id,(degrees.get(id) || 0)+1);
-    return true;
-  });
-  projected = [...state.nodes,...potential()].map(n => {
-    const p = project(n);
-    const type = art(n.id)?.type;
-    const dimmed = Boolean(planetCategory && category(type) !== planetCategory);
-    const energy = n.faint ? 0 : 1-Math.exp(-(degrees.get(n.id)||0)/2.7);
-    const birth = formed.get(n.id) ?? -10000;
-    const appear = paused ? 1 : Math.min(1,(ms-birth)/850);
-    const perspective = Math.max(.52,Math.min(2.3,p.scale));
-    const spread = (24-energy*8+(n.faint ? 1 : 0))*perspective*(1.13-.13*appear);
-    return {...p,n,hit:Math.max(11,Math.min(26,11*p.scale+5)),
-      dimmed,energy,appear,perspective,spread,clearance:spread*1.10+4,
-      rgb:dimmed ? '143,154,152' : n.faint ? '194,226,229' : color(type)};
-  });
-  const hoveredNode = planetPointer.present && !drag ? hit(planetPointer.toX,planetPointer.toY)?.n.id : null;
-  if (hover !== hoveredNode) {
-    hover = hoveredNode;
-    canvas.style.cursor = drag ? 'grabbing' : hover ? 'pointer' : 'grab';
-  }
-  const map = new Map(projected.map(p => [p.n.id,p]));
-  for (const [from,to] of stored) edge(map.get(from),map.get(to),false,project);
-  for (const candidate of potential()) {
-    if (map.has(candidate.parent)) edge(map.get(candidate.parent),map.get(candidate.id),true,project);
-  }
-  projected.sort((a,b)=>b.z-a.z).forEach(drawStar);
-  updateCoverPreview(map.get(hover));
-  if (measureControls) {
-    controlBounds = starControls.map(control => control.getBoundingClientRect()).filter(box => box.width && box.height);
-    measureControls = false;
-  }
-  const labelOpacity = detailTransition ? 1-ramp(detailTransition.progress,.24,.66) : 1;
-  if (labelOpacity) drawLabels(controlBounds,labelOpacity);
-  if (detailTransition) updateCamera(ms,map.get(selected));
-}
-
-function overlapsBox(a,b,gap) {
-  return a.left < b.right+gap && a.right > b.left-gap && a.top < b.bottom+gap && a.bottom > b.top-gap;
-}
-
-function overlapsStar(rect,star) {
-  const x = Math.max(rect.left,Math.min(star.x,rect.right));
-  const y = Math.max(rect.top,Math.min(star.y,rect.bottom));
-  return (x-star.x)**2+(y-star.y)**2 < star.clearance**2;
-}
-
-function placeStarOverlay(star,boxWidth,boxHeight,offsets,reserved,preferredSlot = 0) {
-  const halfWidth = boxWidth/2, halfHeight = boxHeight/2;
-  const slots = [preferredSlot,...Array.from({length:offsets.length*2},(_,i) => i).filter(i => i !== preferredSlot)];
-  for (const slot of slots) {
-    const [dx,dy] = offsets[slot%offsets.length];
-    const gap = star.clearance + (slot < offsets.length ? 7 : 24);
-    const x = star.x + dx*(gap+halfWidth);
-    const y = star.y + dy*(gap+halfHeight);
-    const bounds = {left:x-halfWidth,right:x+halfWidth,top:y-halfHeight,bottom:y+halfHeight};
-    if (bounds.left < 8 || bounds.right > width-8 || bounds.top < 8 || bounds.bottom > height-8) continue;
-    if (reserved.some(box => overlapsBox(bounds,box,7)) || projected.some(other => overlapsStar(bounds,other))) continue;
-    return {x,y,slot,...bounds};
-  }
-  return null;
-}
-
-function updateCoverPreview(star) {
-  const hoveredId = star && !star.dimmed && !drag && !details.open && !addDialog.open && !star.n.faint ? star.n.id : null;
-  const previous = node(previewWorkId) && art(previewWorkId);
-  const previousMatches = previous && (!planetCategory || category(previous.type) === planetCategory);
-  if (hoveredId === previewWorkId && previous) {
-    pendingPreview = null;
-    return;
-  }
-  if (!hoveredId && previousMatches) return;
-  const match = state.nodes.find(entry => !planetCategory || category(art(entry.id)?.type) === planetCategory);
-  const work = hoveredId ? art(hoveredId) : art(match?.id) || previous || art(state.nodes[0]?.id);
-  if (!work) {
-    coverPreview.hidden = true;
-    previewWorkId = null;
-    pendingPreview = null;
-    return;
-  }
-  if (previewWorkId === work.id || pendingPreview?.id === work.id) return;
-  const request = {id:work.id};
-  pendingPreview = request;
-  const frame = document.createElement('div');
-  frame.innerHTML = cover(work,'star-preview-cover');
-  watchCover(frame,work,() => {
-    if (pendingPreview !== request) return;
-    pendingPreview = null;
-    if (!node(work.id)) return;
-    coverPreview.replaceChildren(frame.firstElementChild);
-    coverPreview.setAttribute('aria-label','Open '+work.title);
-    coverPreview.title = work.title;
-    coverPreview.hidden = false;
-    previewWorkId = work.id;
-    measureControls = true;
-  });
-}
-
-function drawLabels(reserved,labelOpacity) {
-  const placed = [...reserved];
-  const nextSlots = new Map();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#000';
-  ctx.shadowBlur = 7;
-  ctx.font = `${width < 750 ? 11 : 12}px ${starFontFamily}`;
-  const ordered = [...projected].sort((a,b) => {
-    const priority = p => (p.n.id===hover || p.n.id===selected ? 4 : 0) + (p.n.faint ? 2 : 0) + p.energy + .65*p.nearness - (p.dimmed ? 3 : 0);
-    return priority(b)-priority(a);
-  });
-  for (const p of ordered) {
-    if (p.x < 0 || p.x > width || p.y < 0 || p.y > height) continue;
-    const title = art(p.n.id)?.title;
-    if (!title) continue;
-    const text = title.length > 29 ? title.slice(0,27)+'…' : title;
-    const position = placeStarOverlay(p,ctx.measureText(text).width+4,16,labelOffsets,placed,labelSlots.get(p.n.id));
-    if (!position) continue;
-    placed.push(position);
-    nextSlots.set(p.n.id,position.slot);
-    ctx.fillStyle = p.n.faint ? '#b1c4c6' : p.energy > .5 ? '#edf9f2' : '#c5d3d1';
-    ctx.globalAlpha = p.dimmed ? .29 : p.n.faint || p.n.id === hover || p.n.id === selected ? 1 : .53+.47*p.nearness;
-    ctx.globalAlpha *= labelOpacity;
-    ctx.fillText(text,position.x,position.y);
-  }
-  labelSlots = nextSlots;
-  ctx.textBaseline = 'alphabetic';
-  ctx.shadowBlur = 0;
-  ctx.globalAlpha = 1;
-}
-
-const pointers=new Map();let drag=null,pinch=0,longPressTimer;
-function cancelHold(){clearTimeout(longPressTimer);}
-canvas.oncontextmenu=e=>e.preventDefault();
-function hit(x,y){return projected.filter(p=>Math.hypot(p.x-x,p.y-y)<p.hit+10).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];}
-function trackPlanetPointer(event) {
-  if (event.pointerType === 'touch') return;
-  if (!planetPointer.present && planetPointer.amount < .02) {
-    planetPointer.x = event.clientX;
-    planetPointer.y = event.clientY;
-  }
-  planetPointer.toX = event.clientX;
-  planetPointer.toY = event.clientY;
-  planetPointer.present = true;
-}
-canvas.onpointerdown = event => {
-  if (event.button !== 0 || pointers.size >= 2) return;
-  cancelHold();
-  trackPlanetPointer(event);
-  delayPlanetRotation();
-  const {clientX:x,clientY:y,pointerId} = event;
-  pointers.set(pointerId,{x,y});
-  canvas.setPointerCapture(pointerId);
-  drag = {x,y,startX:x,startY:y,moved:pointers.size > 1};
-  canvas.style.cursor = 'grabbing';
-  if (pointers.size === 2) {
-    const [a,b] = pointers.values();
-    pinch = Math.hypot(a.x-b.x,a.y-b.y);
-    return;
-  }
-  const found = hit(x,y);
-  if (found && !found.n.faint) longPressTimer = setTimeout(() => {
-    if (drag && !drag.moved) {
-      drag.held = true;
-      explore(found.n.id);
-    }
-  },550);
+    const live = () => read.filter(k => !st.removed.includes(k.label));
+    const inkIn = () => { const t = st.note, fresh = Mind.words(id).map(k => k.label).join('|') !== read.map(k => k.label).join('|'); let at = 0, h = ''; if (!fresh) for (const k of live()) { if (k.at < at) continue; h += esc(t.slice(at,k.at)) + '<u>' + esc(t.slice(k.at,k.at+k.len)) + '</u>'; at = k.at+k.len; } ink.innerHTML = h + esc(t.slice(at)) + '​'; return fresh; };
+    const words = focus => {
+      const sec = $('.words',el), fresh = inkIn(), all = [...live().map(k => ({t:st.renamed[k.label] ?? k.label,set:v => st.renamed[k.label] = v,drop:() => st.removed.push(k.label)})),...st.added.map((a,i) => ({t:a,set:v => st.added[i] = v,drop:() => st.added.splice(i,1)}))], cut = !editWords && !allWords && all.length > 9, list = cut ? all.slice(0,8) : all;
+      sec.innerHTML = `<div class="m" style="display:flex;gap:24px"><h2>Keywords from my note</h2><button data-fr style="margin-left:auto;${fresh ? 'color:var(--t)' : reading ? 'color:var(--glow)' : ''}" ${reading ? 'disabled' : ''}>${reading ? 'Reading my note' : told ? told : fresh ? 'Note changed, refresh' : 'Refresh'}</button><button data-ew style="color:var(--t)">${editWords ? 'Done' : 'Edit'}</button></div><div class="list">${editWords ? list.map((k,i) => `<span class="chip"><input data-w="${i}" aria-label="Keyword" value="${esc(k.t)}" style="width:${Math.max(3,k.t.length+1)}ch"><button data-x="${i}" aria-label="Remove ${esc(k.t)}">×</button></span>`).join('') + '<form style="display:flex;gap:12px"><input class="ed" style="width:130px" placeholder="Add my own" aria-label="Add my own keyword"><button>Add</button></form>' : list.map(k => `<u>${esc(k.t)}</u>`).join('') + (cut ? `<button class="m" data-all>and ${all.length-8} more</button>` : '') || '<span class="m" style="font-size:15px">They appear here as you write.</span>'}</div>`;
+      $('[data-fr]',sec).onclick = async () => {
+        const was = read.map(k => k.label).join('|'), show = say => { told = say; words(); Move.rise($$('.list>*',sec),0,30); if (say) setTimeout(() => { told = ''; if (el.isConnected) words(); },2600); };
+        if (st.note.trim() && Mind.on) { reading = true; words(); try { await Mind.read(id); } catch {} reading = false; if (!el.isConnected) return; }
+        read = Mind.words(id); show(read.map(k => k.label).join('|') === was ? 'Up to date' : '');
+      }; $('[data-ew]',sec).onclick = () => { editWords = !editWords; words(); }; const a = $('[data-all]',sec); if (a) a.onclick = () => { allWords = true; words(); };
+      $$('[data-w]',sec).forEach(i => i.oninput = () => { list[i.dataset.w].set(i.value); i.style.width = Math.max(3,i.value.length+1) + 'ch'; Store.save(); }); $$('[data-x]',sec).forEach(b => b.onclick = () => { list[b.dataset.x].drop(); Store.save(); words(); }); const f = $('form',sec); if (f) { f.onsubmit = e => { e.preventDefault(); const v = $('input',f).value.trim(); if (v) { st.added.push(v); Store.save(); words(true); } }; if (focus) $('input',f).focus(); }
+    };
+    const lay = () => { const n = st.note.length, long = n > LONG, narrow = Sky.narrow(); paper.className = 'paper' + (n <= 240 ? '' : long && full ? ' long' : ' mid'); $('.leaf',el).classList.toggle('folded',long && !full); $('[data-open]',el).hidden = !long || full; $('[data-rest]',el).classList.toggle('shut',full); $('[data-small]',el).classList.toggle('shut',!full); $('.note',el).style.marginTop = full ? '34px' : ''; $('[data-hint]',el).textContent = n < 50 ? 'The more you write, the brighter this star gets.' : ''; el.classList.toggle('reading',full); };
+    const open = on => { full = on; lay(); if (!on) { ta.blur(); side.scrollTo({top:0,behavior:'smooth'}); } };
+    ta.value = st.note; $('[data-ask]',el).textContent = ask[0]; $('[data-saved]',el).textContent = st.note ? 'Saved' : ''; meta(); words(); lay();
+    ta.oninput = () => { st.note = ta.value; Sky.S.lit = Math.min(1,st.note.length/170); if (!full && st.note.length > LONG) full = true; lay(); $('[data-saved]',el).textContent = 'Saving'; clearTimeout(timer); timer = setTimeout(() => { $('[data-saved]',el).textContent = !Store.write() ? 'Kept until you close this page' : st.note ? 'Saved' : ''; Sky.sync(); },700); const hand = st.added.length || st.removed.length || Object.keys(st.renamed).length; if (!hand) read = Mind.words(id); words(); };
+    ta.onfocus = () => { el.classList.add('writing'); if (st.note.length > LONG && !full) open(true); }; ta.onblur = () => el.classList.remove('writing');
+    $('[data-q]',el).onclick = () => { q = (q+1)%ask.length; Move.swap($('[data-ask]',el),esc(ask[q])); }; $('[data-open]',el).onclick = () => open(true); $('[data-shut]',el).onclick = () => open(false);
+    $('[data-del]',el).onclick = () => { const back = Store.remove(id); Sky.sync(); refreshTotal(); p.deleted = true; go('home'); Toast(w.title + ' is gone',() => { back(); Sky.sync(); refreshTotal(); if (cur.view === 'home') PAGES.home.update(page,cur); }); };
+    $$('.spot input[type=file]',el).forEach(i => i.onchange = () => photo(i.files[0],url => { st.photo = url; if (!Store.write()) Toast('This photo stays only while the page is open'); remake(); }));
+  },
+  tap(id) { if (id && id !== cur.id && Store.has(id)) go('star-' + id); }, slot:(p,id) => $('.spot [data-cover="' + id + '"]',p.el), delay:470
 };
-canvas.onpointermove = event => {
-  trackPlanetPointer(event);
-  const {clientX:x,clientY:y,pointerId} = event;
-  if (!pointers.has(pointerId)) return;
-  pointers.set(pointerId,{x,y});
-  if (pointers.size === 2) {
-    const [a,b] = pointers.values();
-    const distance = Math.hypot(a.x-b.x,a.y-b.y);
-    if (pinch) setZoom(camera.zoom*distance/pinch);
-    pinch = distance;
-    return;
-  }
-  if (!drag.moved && Math.hypot(x-drag.startX,y-drag.startY) <= 7) return;
-  drag.moved = true;
-  hover = null;
-  cancelHold();
-  camera.ry += (x-drag.x)*.005;
-  camera.rx = Math.max(-1.4,Math.min(1.4,camera.rx+(y-drag.y)*.005));
-  drag.x = x;
-  drag.y = y;
+/* the facts behind a star: from Claude where the page may ask, otherwise from the open catalogues */
+const enrich = async (id,loud) => { const w = Store.work(id); if (Mind.on && Mind.web) { Mind.learn(id,await Mind.facts(w)); } else { if (Net.shut && loud) throw Error('shut'); const f = await Search.fill(w), more = {...f.more,...w.more}; w.more = more; if (f.year && (!w.year || f.year < w.year)) w.year = f.year; if (!w.genre.length) w.genre = f.genre; if (WORKS[id]) (Store.s.more = Store.s.more || {})[id] = more; Store.save(); } Sky.sync(); };
+/* after something is added: is there someone behind three of these? */
+const reveal = id => {
+  const S = Store.s, told = S.told = S.told || [], say = (key,text,to,label) => { told.push(key); Store.save(); setTimeout(() => Toast(text,() => go(to),label),1500); return true; };
+  const c = Mind.circles().find(c => c.ready && c.ids.includes(id) && !told.includes(c.id)); if (c) return say(c.id,cap(word(c.ids.length)) + ' things you kept lead to the same person','add-' + Mind.person(c.person,c.roles),'Who is it?');
+  const t = Clues.ready().find(t => t.ids.includes(id) && !told.includes(t.id)); return t ? say(t.id,cap(word(t.ids.length)) + ' things you kept have something in common','thread-' + t.id,'See what') : false;
 };
-function endPlanetGesture(event) {
-  if (!pointers.has(event.pointerId)) return;
-  cancelHold();
-  delayPlanetRotation();
-  const clicked = event.type === 'pointerup' && !drag.held && !drag.moved;
-  pointers.delete(event.pointerId);
-  pinch = 0;
-  if (pointers.size) {
-    const {x,y} = pointers.values().next().value;
-    drag = {x,y,startX:x,startY:y,moved:true};
-    return;
+const photo = (file,cb) => { if (!file) return; const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { const k = Math.min(1,900/Math.max(i.width,i.height)), c = document.createElement('canvas'); c.width = i.width*k; c.height = i.height*k; c.getContext('2d').drawImage(i,0,0,c.width,c.height); URL.revokeObjectURL(u); cb(c.toDataURL('image/jpeg',.84)); }; i.onerror = () => Toast('That picture could not be read'); i.src = u; };
+const remake = () => { const old = page; page = build(cur); Move.leave(old.el,{dur:160}); };
+
+/* ------------------------------------------------------------------ explore: three ways out from one star */
+const because = o => `${o.quote ? `<span class="soft">You wrote “${esc(o.quote)}”${o.about ? ' about ' + esc(T(o.about)) : ''}.</span> ` : ''}${esc(o.say)}`;
+PAGES.explore = {
+  bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id), camera(r,o) { Sky.go('explore',{...o,focus:r.id,lock:true,cover:[40,40,30]}); Sky.S.lit = .35; },
+  html:r => `<section class="ways on"><div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><button data-next>Refresh</button></div><div class="three"></div></section>`,
+  mount(p,r) {
+    const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el), noted = [r.id,...Store.near(r.id).map(n => n.id)].filter(id => Store.s.stars[id].note.trim()); let all = Find.ways(r.id), at = 0, round = 0, ctl;
+    const head = say => { const n = cards.filter(Boolean).length; $('[data-head]',el).textContent = say || (n ? cap(word(n)) + (n === 1 ? ' way' : ' ways') + ' out from ' + T(r.id) : 'Nothing I can explain leads out from ' + T(r.id) + ' yet. Write about it, or link it to something.'); };
+    const offer = () => Sky.offer(cards.filter(c => c && !c.done));
+    const card = (i,o,d = 0) => { cards[i] = o; const c = document.createElement('article'); c.className = 'way'; if (!o) { box.children[i] ? box.children[i].replaceWith(c) : box.append(c); c.style.visibility = 'hidden'; return; } const w = Store.work(o.id);
+      c.innerHTML = `<span class="m">${esc(o.head)}</span><h2>${esc(w.title)}</h2><span class="m">${esc(w.kind === 'Person' ? w.by : [w.kind,Store.by(o.id)].filter(Boolean).join(', '))}</span><p>${because(o)}</p><span data-do style="display:flex;flex-wrap:wrap;gap:0 22px"><button data-add>Add</button><button data-later>Later</button><button class="m" data-no>Not for me</button>${o.quote ? '<button class="m" data-mute>Don’t quote this</button>' : ''}</span>`;
+      box.children[i] ? box.children[i].replaceWith(c) : box.append(c); Move.rules([c],d); Move.rise(c.children,d+60,45); Pics.find(w);
+      c.onpointerenter = () => Sky.S.hot = o.done ? null : o.id; c.onpointerleave = () => Sky.S.hot = null;
+      const done = html => { o.done = true; Sky.S.hot = null; Move.swap($('[data-do]',c),html); }, next = () => { card(i,all[at++] || null); offer(); head(); };
+      $('[data-add]',c).onclick = () => { const links = Find.links(w); if (!links.some(l => l[0] === r.id) && (!o.via.length || o.quote)) links.unshift([r.id,o.quote ? 'I wrote “' + o.quote + '”' : o.say,o.quote ? 'mine' : 'fact']); const undo = Store.snapshot(); const g = Sky.ghost(o.id); Store.add(w,links); Sky.sync(); offer(); refreshTotal(); if (g) Move.toNav('home',o.id,{x:g.x,y:g.y,w:64,h:64}); done(`<a class="u" href="#star-${o.id}">In my universe, open it</a>`); if (!reveal(o.id)) Toast(w.title + ' is in my universe',() => { undo(); Sky.sync(); refreshTotal(); card(i,{...o,done:false}); offer(); }); };
+      $('[data-later]',c).onclick = () => { const g = Sky.ghost(o.id); Store.hold(o.id); Store.s.later.unshift({id:o.id,from:r.id}); Store.save(); if (g) Move.toNav('collections',o.id,{x:g.x,y:g.y,w:64,h:64}); done('<a class="u" href="#collections">Waiting in Later</a>'); offer(); };
+      $('[data-no]',c).onclick = () => { Store.hold(o.id); Store.s.passed.push(o.id); Store.save(); next(); };
+      const mu = $('[data-mute]',c); if (mu) mu.onclick = () => { const undo = Store.snapshot(); (Store.s.muted = Store.s.muted || []).push(o.quote); Store.save(); next(); Toast('That line will not be brought up again',() => { undo(); card(i,o); offer(); }); };
+    };
+    const three = d => { for (let i = 0; i < 3; i++) card(i,all[at++] || null,d+i*90); offer(); head(); };
+    btn.onclick = async () => {
+      const ask = Mind.on && (noted.length || !(Store.s.ties || {})[r.id]);
+      if (ask) {
+        btn.disabled = true; btn.textContent = 'One moment'; head(noted.length ? 'Reading your notes again' : 'Looking up who made it'); $$('.way',box).forEach(c => c.animate([{opacity:1},{opacity:.3}],{duration:400,fill:'forwards'})); ctl = new AbortController();
+        const jobs = [noted.length ? Mind.meet(noted,'',false,ctl.signal).then(l => noted.forEach(id => { const m = l.filter(x => x.star === id); if (m.length) Mind.keep(id,m); })) : null]; if (Mind.web && !(Store.s.ties || {})[r.id] && Store.work(r.id).cat !== 'Themes') jobs.push(Mind.facts(Store.work(r.id),ctl.signal).then(f => Mind.learn(r.id,f)));
+        await Promise.allSettled(jobs.filter(Boolean)); if (!el.isConnected) return; btn.disabled = false; btn.textContent = 'Refresh';
+        const shown = new Set(cards.filter(Boolean).map(c => c.id)), fresh = Find.ways(r.id); all = [...fresh.filter(o => !shown.has(o.id)),...fresh.filter(o => shown.has(o.id))]; at = 0; round++;
+      } else if (at >= all.length) { all = Find.ways(r.id); at = 0; }
+      three(0); if (!ask && at >= all.length && all.length) head('That is everything I can explain from ' + T(r.id) + ' so far');
+    };
+    if (!all.length && !Mind.on) btn.hidden = true; Mind.ready.then(ok => { if (ok) btn.hidden = false; }); p.leave = () => ctl && ctl.abort(); three(520);
+  },
+  tap(id) { if (!id) return; if (id === cur.id) go('star-' + id); else if (Store.has(id)) go('explore-' + id); }, slot:() => null, delay:420
+};
+
+/* ------------------------------------------------------------------ collections: noticed here, confirmed by the visitor, then a Theme */
+const thumbs = ids => ids.filter(id => Store.cover(id)).slice(0,5).map(id => coverImg(id)).join('');
+const kinds = ids => { const n = {}; ids.forEach(id => { const k = Store.work(id).kind.toLowerCase(); n[k] = (n[k] || 0)+1; }); const l = Object.entries(n).map(([k,v]) => (v > 1 ? word(v) + ' ' + (k === 'person' ? 'people' : k === 'series' ? k : k + 's') : (/^[aeiou]/.test(k) ? 'an ' : 'a ') + k)); return l.length > 1 ? l.slice(0,-1).join(', ') + ' and ' + l[l.length-1] : l[0] || ''; };
+const threadOf = id => Clues.ready().find(t => t.id === id);
+PAGES.collections = {
+  bg:'coll', nav:'collections', scroll:true, camera(r,o) { Sky.go('away',o); },
+  html() {
+    const t = Clues.ready(), S = Store.s, done = S.kept.filter(k => Store.has(k.star) && Store.work(k.star).cat === 'Themes');
+    return `<div class="body"><h1 data-title style="font-size:min(168px,15vw);margin-left:-.05em">Collections</h1><div class="lists">
+<section style="flex:3 1 560px;min-width:0"><div class="hd" data-up><h2>Potential</h2><button data-again hidden>Refresh</button></div>${t.map(x => `<a href="#thread-${x.id}" class="tr" data-up><span style="flex:1 1 240px"><span class="big">${esc(x.title)}</span><span class="m" style="display:block;margin-top:6px">${esc(x.type === 'Words' ? 'My own words' : x.type)}. ${cap(kinds(x.ids))}</span></span><span class="th">${thumbs(x.ids)}</span></a>`).join('') || '<p class="tr" data-up style="font-size:20px;letter-spacing:-.02em">Nothing has gathered yet.</p>'}
+<p class="m tr" data-up>A collection appears when at least five things you kept share a place, a time, a mood, a scene or a sound.</p>
+<div class="hd" data-up style="padding-top:48px"><h2>Confirmed</h2><span class="m">Now Themes on your map</span></div>${done.map(k => `<a class="tr" data-up href="#star-${k.star}"><span class="big">${esc(T(k.star))}</span><span class="th" style="margin-left:auto">${thumbs(Store.near(k.star).map(n => n.id))}</span></a>`).join('') || '<p class="m tr" data-up>The ones you confirm will be here.</p>'}</section>
+<section style="flex:2 1 340px;min-width:0"><div class="hd" data-up><h2>Later</h2><span class="m">Set aside while exploring</span></div>${S.later.map(l => `<div class="tr" data-up style="flex-wrap:nowrap"><a href="#add-${esc(l.id)}" style="flex:1;min-width:0"><b style="display:block;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.03em">${esc(T(l.id))}</b><span class="m" style="display:block">${esc([Store.work(l.id).kind,Store.by(l.id)].filter(Boolean).join(', '))}</span><span class="m" style="display:block">${esc(l.from === 'dj' ? 'From the DJ' : l.from ? Find.trail(l.id,l.from) : 'Set aside by me')}</span></a>${Store.cover(l.id) ? coverImg(l.id,'width:64px;height:64px;flex:none') : ''}<button class="m" data-rm="${esc(l.id)}">Remove</button></div>`).join('') || '<p class="m tr">Nothing is waiting.</p>'}</section></div></div>`;
+  },
+  mount(p) {
+    const again = $('[data-again]',p.el), noted = () => Store.ids().filter(id => Store.s.stars[id].note.trim()); let ctl;
+    Mind.ready.then(ok => { if (ok && Store.ids().length >= Clues.LEAST && noted().length) again.hidden = false; }); p.leave = () => ctl && ctl.abort();
+    again.onclick = async () => { again.disabled = true; again.textContent = 'Reading my notes'; ctl = new AbortController(); const n = Clues.ready().length; let ok = true; await Mind.curate(ctl.signal).catch(() => ok = false); if (!p.el.isConnected || p.el.classList.contains('gone')) return; again.disabled = false; again.textContent = 'Refresh'; if (Clues.ready().length !== n) remake(); else Toast(ok ? 'Nothing new has gathered yet' : 'Could not read the notes just now'); };
+    Move.title($('[data-title]',p.el),80); Move.rules($$('.tr',p.el),260,70); $$('[data-rm]',p.el).forEach(b => b.onclick = () => { const undo = Store.snapshot(), id = b.dataset.rm, row = b.closest('.tr'); Store.s.later = Store.s.later.filter(x => x.id !== id); Store.save(); Move.leave(row,{to:'translateX(16px)'}); Toast(T(id) + ' is off the list',() => { undo(); remake(); }); }); },
+  slot:(p,id) => $('.tr [data-cover="' + id + '"]',p.el)
+};
+PAGES.thread = {
+  bg:'home', nav:'collections', back:'collections', ok:r => !!threadOf(r.id), camera(r,o) { /* the line goes to the nearest star each time */ const left = threadOf(r.id).ids.filter(id => Store.has(id)), path = [left.shift()], far = (a,b) => Math.hypot(...Store.s.stars[a].p.map((v,i) => v-Store.s.stars[b].p[i])); while (left.length) { const at = path[path.length-1]; left.sort((a,b) => far(at,a)-far(at,b)); path.push(left.shift()); } Sky.go('thread',{...o,threads:path}); },
+  html(r) { const t = threadOf(r.id); return `<section class="found on">${H1(t.title,96)}<p data-up>${esc(t.line)}</p><div data-up class="l44" style="display:flex;gap:28px"><a class="u" href="#open-${t.id}">Look inside</a><a href="#collections">Not yet</a><button class="m" data-go>Let it go</button></div></section>`; },
+  mount(p,r) { $('[data-go]',p.el).onclick = () => letGo(r.id); }, tap(id) { if (id) go('star-' + id); }, slot:() => null, delay:640
+};
+const letGo = id => { const undo = Store.snapshot(), t = threadOf(id); Store.s.letgo.push(id); Store.save(); go('collections'); Toast(t.title + ' will not come back',() => { undo(); if (cur.view === 'collections') remake(); }); };
+PAGES.open = {
+  bg:'coll', nav:'collections', back:'collections', scroll:true, ok:r => !!threadOf(r.id), camera(r,o) { Sky.go('away',{...o,dur:1000}); },
+  html(r) { const t = threadOf(r.id); return `<div class="body" style="gap:56px"><div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 64px">${H1(t.title,120)}<p data-up style="flex:0 1 480px;font-size:20px;line-height:1.45" data-line></p></div><div class="cards"></div>
+<div data-up><div class="row"><button class="pill" data-keep>Confirm as a Theme</button><button class="l44" data-name>Rename</button><button class="l44" data-more aria-expanded="false">Add a star of mine</button><button class="m l44" data-go>Let it go</button></div><div class="kinds" data-pick hidden></div></div></div>`; },
+  mount(p,r) {
+    const el = p.el, h = $('h1',el), box = $('.cards',el), pick = $('[data-pick]',el), more = $('[data-more]',el), now = () => threadOf(r.id);
+    const card = (id,t) => { const a = document.createElement('article'), e = t.why[id]; a.dataset.id = id; a.innerHTML = `<a href="#star-${id}">${Store.cover(id) ? coverImg(id) : `<span class="bare">${esc(T(id))}</span>`}</a><div data-up><h2>${esc(T(id))}</h2><span class="m">${esc(Store.by(id))}</span></div><p data-up class="${e.quote ? 'soft' : ''}">${esc(Clues.because(e))}</p><button class="m" data-up data-x aria-label="Remove ${esc(T(id))} from this collection" style="align-self:flex-start;line-height:32px;margin-top:-8px">Remove</button>`;
+      $('[data-x]',a).onclick = () => { const undo = Store.snapshot(); Clues.edit(r.id,e => { e.drop = [...new Set([...e.drop,id])]; e.add = e.add.filter(x => x !== id); }); paint(); Toast(T(id) + ' is out of this collection',() => { undo(); if (el.isConnected) paint(); }); }; return a; };
+    const paint = first => { const t = now(), had = new Map([...box.children].map(e => [e.dataset.id,e])), put = () => box.replaceChildren(...t.ids.map(id => had.get(id) || card(id,t))); first ? put() : Move.flip(box,put); $('[data-line]',el).textContent = t.line; $('[data-keep]',el).disabled = t.ids.length < 2;
+      const rest = Store.ids().filter(id => !t.ids.includes(id) && !Store.s.kept.some(k => k.star === id)); pick.innerHTML = rest.map(id => `<button data-a="${id}">${esc(T(id))}</button>`).join(''); $$('[data-a]',pick).forEach(b => b.onclick = () => { const id = b.dataset.a; Clues.edit(r.id,e => { e.add = [...new Set([...e.add,id])]; e.drop = e.drop.filter(x => x !== id); }); paint(); }); more.hidden = !rest.length; };
+    paint(true); more.onclick = () => { pick.hidden = !pick.hidden; more.setAttribute('aria-expanded',String(!pick.hidden)); if (!pick.hidden) { Move.rise($$('button',pick),0,20); pick.scrollIntoView({block:'nearest',behavior:Sky.still.matches ? 'auto' : 'smooth'}); } }; $('[data-go]',el).onclick = () => letGo(r.id);
+    $('[data-name]',el).onclick = () => { h.contentEditable = 'true'; h.focus(); getSelection().selectAllChildren(h); }; h.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); h.blur(); } }; h.onblur = () => { h.contentEditable = 'false'; const t = h.textContent.trim().slice(0,60) || now().was; h.textContent = t; Clues.edit(r.id,e => e.title = t === now().was ? '' : t); };
+    $('[data-keep]',el).onclick = () => { const t = now(), title = h.textContent.trim() || t.title, undo = Store.snapshot(), id = 'k' + Date.now().toString(36);
+      Store.add({id,title,by:'A collection I confirmed',year:'',kind:'Theme',cat:'Themes',genre:[t.type === 'Words' ? 'My own words' : t.type],tags:[],more:{},out:null,line:t.line,img:''},t.ids.map(x => { const e = t.why[x]; return [x,e.quote || e.say || 'I put it here',e.say ? 'fact' : 'mine']; }));
+      Store.s.kept.unshift({id:r.id,star:id}); Store.save(); Sky.sync(); refreshTotal(); go('near-' + id); Toast(title + ' is a Theme now',() => { undo(); Sky.sync(); refreshTotal(); go('collections'); }); };
+  },
+  slot:(p,id) => $('.cards [data-cover="' + id + '"]',p.el), delay:380
+};
+
+/* ------------------------------------------------------------------ archive */
+const A = {cat:'All',q:'',sort:'recent',top:0};
+const shelf = () => { const t = A.q.trim().toLowerCase(), S = Store.s, l = Store.ids().filter(id => { const w = Store.work(id), n = S.stars[id].note; return (A.cat === 'All' || (A.cat === 'No note yet' ? !n : w.cat === A.cat)) && (!t || (w.title + ' ' + w.by + ' ' + n).toLowerCase().includes(t)); }); return A.sort === 'name' ? l.sort((a,b) => T(a).localeCompare(T(b))) : l; };
+PAGES.archive = {
+  bg:'arch', nav:'archive', scroll:true, camera(r,o) { Sky.go('away',o); },
+  html:() => `<div class="body" style="gap:44px"><div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 48px"><h1 data-title style="font-size:min(168px,20vw);margin-left:-.05em">Archive</h1><label data-up style="flex:0 1 400px;display:flex;border-bottom:1px solid #7D8987;margin-bottom:18px"><input type="search" value="${esc(A.q)}" placeholder="Search titles, people, my own words" aria-label="Search the archive" style="width:100%;height:44px;padding:0;border:0;background:none;font-size:18px;outline-offset:2px"></label></div><div><div class="tabs" data-up></div><div class="grid"></div><p class="m" data-none style="font-size:20px" hidden>Nothing here matches. Try a word from one of your notes.</p></div><div class="m" data-up style="display:flex;justify-content:flex-end"><button data-reset>Start the demo over</button></div></div>`,
+  mount(p) {
+    const el = p.el, grid = $('.grid',el), S = Store.s;
+    const tabs = () => { const n = c => Store.ids().filter(id => c === 'All' || (c === 'No note yet' ? !S.stars[id].note : Store.work(id).cat === c)).length; $('.tabs',el).innerHTML = ['All',...CATS,'No note yet'].map(c => `<button data-c="${c}" aria-pressed="${A.cat === c}" ${c === 'No note yet' ? 'style="margin-left:auto"' : ''}>${c}<small>${n(c)}</small></button>`).join('') + `<button data-sort style="color:var(--t)">${A.sort === 'recent' ? 'Newest first' : 'A to Z'}</button>`; $$('[data-c]',el).forEach(b => b.onclick = () => { A.cat = b.dataset.c; $$('[data-c]',el).forEach(x => x.setAttribute('aria-pressed',String(x === b))); fill(); }); $('[data-sort]',el).onclick = e => { A.sort = A.sort === 'recent' ? 'name' : 'recent'; e.currentTarget.textContent = A.sort === 'recent' ? 'Newest first' : 'A to Z'; fill(); }; };
+    const tile = id => { const a = document.createElement('a'); a.className = 'tile'; a.dataset.id = id; a.href = '#view-' + id; a.innerHTML = `${Store.cover(id) ? coverImg(id) : `<span class="bare" style="white-space:normal;display:flex">${esc(T(id))}</span>`}<span style="padding-top:12px">${esc(T(id))}</span><span class="m">${esc(Store.by(id))}</span><span class="soft" style="min-height:22px">${S.stars[id].note ? '' : 'No note yet'}</span>`; a.onpointerenter = () => { for (const n of [a.previousElementSibling,a.nextElementSibling]) n && n.classList.add('near'); }; a.onpointerleave = () => $$('.near',grid).forEach(n => n.classList.remove('near')); return a; };
+    const fill = first => { const l = shelf(), put = () => { const had = new Map([...grid.children].map(e => [e.dataset.id,e])); grid.replaceChildren(...l.map(id => had.get(id) || tile(id))); }; first ? put() : Move.flip(grid,put); $('[data-none]',el).hidden = !!l.length; };
+    tabs(); fill(true); $('input',el).oninput = e => { A.q = e.target.value; fill(); }; el.scrollTop = A.top; el.onscroll = () => A.top = el.scrollTop; p.leave = Move.velocity(el,grid); if (!A.top) Move.title($('[data-title]',el),80);
+    const seen = [...grid.children].filter(t => Move.inView(Move.box(t))); Move.reveal(seen.map(t => t.firstElementChild).filter(c => c.dataset.cover !== cur.id),160); Move.rise(seen.flatMap(t => [...t.children].slice(1)),380,9);
+    const rs = $('[data-reset]',el); rs.onclick = () => { if (rs.dataset.sure) { Store.reset(); A.cat = 'All'; A.q = ''; Sky.sync(); refreshTotal(); go('home'); Toast('Back to the first stars'); } else { rs.dataset.sure = 1; rs.textContent = 'This clears everything I added. Press again to do it'; setTimeout(() => { delete rs.dataset.sure; rs.textContent = 'Start the demo over'; },5000); } };
+  },
+  slot:(p,id) => $('.grid [data-cover="' + id + '"]',p.el)
+};
+PAGES.view = {
+  bg:'arch', nav:'archive', back:'archive', ok:r => Store.has(r.id), camera(r,o) { Sky.go('away',o); },
+  html:() => '<div class="viewer on"><div class="mid"><div class="pic"></div><article></article></div><div class="l44" data-up style="display:flex;flex-wrap:wrap;justify-content:space-between"><a href="#archive">Back to all</a><span style="display:flex;gap:28px"><button data-p>Previous</button><span class="m" data-at></span><button data-nx>Next</button></span></div></div>',
+  mount(p,r) { const el = p.el, step = d => { let l = shelf(); if (!l.includes(cur.id)) l = Store.ids(); p.dir = d; history.replaceState(null,'','#view-' + l[(l.indexOf(cur.id)+d+l.length)%l.length]); route(); }; $('[data-p]',el).onclick = () => step(-1); $('[data-nx]',el).onclick = () => step(1); p.key = e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); }; this.update(p,r,true); },
+  update(p,r,first) {
+    const id = r.id, w = Store.work(id), n = Store.s.stars[id].note, pic = $('.pic',p.el), d = p.dir || 1, html = Store.cover(id) ? coverImg(id,'','cover',w.title) : `<p class="m" style="font-size:20px">No photo yet.${w.cat === 'Themes' ? ' Add one on its star page.' : ''}</p>`;
+    let l = shelf(); if (!l.includes(id)) l = Store.ids(); $('[data-at]',p.el).textContent = (l.indexOf(id)+1) + ' of ' + l.length;
+    const text = `<div style="margin-bottom:16px">${H1(w.title,84)}</div><span class="m">${esc(Store.by(id))}</span><p style="margin-top:34px;max-width:560px;font-size:${n.length > 420 ? 20 : 26}px;line-height:1.4;letter-spacing:-.02em;max-height:44vh;overflow:auto;white-space:pre-wrap" class="${n ? '' : 'm'}">${n ? esc(n) : 'You have not written about this one yet.'}</p><a class="u l44" style="display:inline-block;margin-top:14px" href="#star-${id}">Open its star page</a>`;
+    if (first || Sky.still.matches) { pic.innerHTML = html; $('article',p.el).innerHTML = text; Move.title($('h1',p.el),first ? 220 : 0); Move.rise($$('article>:not(:first-child)',p.el),320); return; }
+    const old = pic.firstElementChild, b = old.getBoundingClientRect(); Object.assign(old.style,{position:'fixed',left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); pic.insertAdjacentHTML('beforeend',html); const now = pic.lastElementChild; $$('.out',pic).forEach(x => x !== now && x.remove()); old.classList.add('out');
+    old.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-70*d}px) scale(.96)`}],{duration:380,easing:'cubic-bezier(.4,0,.7,.3)',fill:'forwards'}).onfinish = () => old.remove(); now.animate([{opacity:0,transform:`translateX(${90*d}px) scale(.96)`},{opacity:1,transform:'none'}],{duration:680,delay:90,easing:'cubic-bezier(.18,.72,.26,1)',fill:'backwards'}); $('article',p.el).innerHTML = text; Move.title($('h1',p.el),100); Move.rise($$('article>:not(:first-child)',p.el),180);
+  },
+  slot:(p,id) => $('.pic [data-cover="' + id + '"]:not(.out)',p.el)
+};
+
+/* ------------------------------------------------------------------ personal dj */
+const HEAR = {rain:/rain|storm|雨/i,night:/night|evening|late|midnight|夜|晚/i,city:/city|street|downtown|城市|街/i,calm:/calm|quiet|slow|tired|sleep|安静|累/i,lonely:/lonely|alone|miss|孤独|想念/i,walking:/walk|wander|走|散步/i,happy:/happ|good|sun|开心|快乐/i,energetic:/\brun|danc|energy|跑|跳舞/i,dreamy:/dream|float|梦/i,focus:/study|work|focus|read|学习|工作/i,nostalgic:/remember|memory|\bold\b|怀旧|回忆/i,romantic:/love|romantic|爱/i};
+const LINES = ['Lyrics run here, line by line','The one being sung is bright','The ones before it fade away','The ones after it wait their turn','Tap any line to go back to it','Pause when a line stays with you','Then write down where it took you','And let the song go on'];
+const DJ = {said:'',skip:[],less:{},song:null,on:true,line:0,playing:false};
+DJ.heard = t => Object.keys(HEAR).filter(k => HEAR[k].test(t));
+/* one word is too little to be recognised by: take the words around it, up to the nearest stop */
+DJ.around = (note,at) => { const a = Math.max(...['.','!','?',';',':','\n','—'].map(c => note.lastIndexOf(c,at-1)))+1, b = a+(note.slice(a).search(/[.!?;:\n—]/)+1 || note.length-a+1)-1, l = [...note.slice(a,b).matchAll(/\S+/g)], i = l.findIndex(x => a+x.index+x[0].length > at); let k = l.slice(Math.max(0,i-3),i+2).map(x => x[0]); while (k.length > 1 && /^(and|or|of|the|a|an|to|in|with)$/i.test(k[k.length-1])) k.pop(); while (k.length > 2 && /^(and|or|,)$/i.test(k[0])) k.shift(); return k.join(' '); };
+/* does a note sound like what she just said? gives back the piece of it that does */
+DJ.echo = id => { const note = Store.s.stars[id].note; if (!note.trim() || DJ.said === 'Surprise me') return null; const said = Mind.local(DJ.said).map(k => Mind.norm(k.label)), ks = Mind.words(id); let best = null;
+  for (const k of DJ.heard(DJ.said)) { const m = note.match(HEAR[k]); if (m) { const w = ks.find(x => m.index >= x.at && m.index < x.at+x.len); let q = w && /\s|[㐀-鿿]/.test(w.label) ? note.substr(w.at,w.len) : DJ.around(note,m.index); q = q.replace(/[\s,;:]+$/,'').replace(/^[“"(]+|[”")]+$/g,''); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1,...(best && best.quote.length > q.length ? {quote:best.quote} : {})}; } }
+  for (const k of ks) if (said.some(x => x.length > 3 && (Mind.norm(k.label).includes(x) || x.includes(Mind.norm(k.label))))) { const q = note.substr(k.at,k.len); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1.5}; } return best; };
+/* a song is only offered if something she kept leads to it, and the way there can be said */
+DJ.pick = () => {
+  const far = (Store.s.mix-50)/50, own = Store.s.mix < 50, echo = new Map(Store.ids().map(id => [id,DJ.echo(id)])), l = [];
+  for (const w of Object.values({...WORKS,...Store.s.custom})) { if (w.kind !== 'Song' || DJ.skip.includes(w.id) || Store.s.passed.includes(w.id)) continue;
+    if (Store.has(w.id)) { const e = echo.get(w.id); if (own && Store.s.stars[w.id].note.trim()) l.push({w,n:(e ? e.n*4 : 0)+1-far,star:w.id,back:true,quote:e ? e.quote : (Mind.words(w.id)[0] ? Store.s.stars[w.id].note.substr(Mind.words(w.id)[0].at,Mind.words(w.id)[0].len) : ''),say:'You already keep this one. It may be time to hear it again.'}); continue; }
+    for (const id of Store.ids()) { const t = Mind.tie(id,w); if (!t) continue; const e = echo.get(id); l.push({w,star:id,quote:e ? e.quote : t.quote || '',say:e && t.quote && !t.quote.includes(e.quote) ? 'You also wrote “' + t.quote + '”. ' + t.say : t.say,n:(e ? e.n*4 : 0)+t.n+(t.n < 1 ? -far*1.2 : far*.4)-(DJ.less[id] || 0)-(e || t.quote ? 0 : .6),heard:!!e}); } }
+  l.sort((a,b) => b.n-a.n); if (!l.length) { if (!DJ.skip.length) return null; DJ.skip = []; return DJ.pick(); } return l[0]; };
+PAGES.dj = {
+  bg:'dj', nav:'dj', scrollNarrow:true, camera(r,o) { Sky.go('away',o); }, html:() => `<div data-stage></div><div class="mix on" data-up><label for="mix">Close to my universe</label><input id="mix" type="range" min="0" max="100" value="${Store.s.mix}" aria-label="From close to my universe to new to me"><span>New to me</span></div>`,
+  mount(p) {
+    const el = p.el, stage = $('[data-stage]',el); let stop = () => {}, rec = null, singer, ctl;
+    $('#mix',el).oninput = e => { Store.s.mix = +e.target.value; DJ.skip = []; Store.save(); };
+    const ask = first => {
+      DJ.more = [];
+      DJ.playing = false; el.classList.remove('playing'); Cat.at('big'); Cat.mood('idle'); clearInterval(singer);
+      stage.innerHTML = `<form class="mood on"><label for="say">What’s your mood?</label><div class="line"><div class="say"><div class="ghost" aria-hidden="true"><span></span><i class="caret"></i></div><textarea id="say" rows="1">${esc(DJ.said === 'Surprise me' ? '' : DJ.said)}</textarea></div><button type="button" class="round" aria-label="Say it with my voice" aria-pressed="false"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></div><button class="pill" style="align-self:flex-start">Find one song</button></form>`;
+      const f = $('form',stage), ta = $('textarea',f), g = $('.ghost',f), gt = $('span',g), mic = $('.round',f); stop = typist(gt,['A rainy night in the city','Tired, but not ready to sleep','Walking home, oddly happy'],() => !ta.value && !rec);
+      const ghost = () => { if (ta.value) gt.textContent = ta.value + '​'; g.style.visibility = ta.value ? 'hidden' : ''; $('.caret',g).hidden = !!ta.value || document.activeElement === ta; }; ghost(); ta.oninput = ghost; ta.onfocus = ghost; ta.onblur = ghost; ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
+      f.onsubmit = e => { e.preventDefault(); DJ.said = ta.value.trim() || 'Surprise me'; DJ.skip = DJ.song ? [DJ.song.id] : []; DJ.more = [];
+        const noted = Store.ids().filter(id => Store.s.stars[id].note.trim()); if (!Mind.on || !noted.length || Store.s.mix < 50) return play();
+        const b = $('.pill',f), n = DJ.turn = (DJ.turn || 0)+1; b.disabled = true; b.textContent = 'Looking through your notes'; $('.line',f).classList.add('live'); Cat.mood('listening'); ctl = new AbortController();
+        Mind.meet(noted,DJ.said === 'Surprise me' ? 'anything' : DJ.said,true,ctl.signal).catch(() => []).then(l => { if (DJ.turn !== n || !el.isConnected) return; const got = l.map(m => ({w:Store.work(m.id),star:m.star,quote:m.quote,say:m.say,heard:true})); DJ.more = got.slice(1); play(got[0]); }); };
+      mic.onclick = () => { if (rec) return rec.stop(); const R = window.SpeechRecognition || window.webkitSpeechRecognition, no = () => { Toast('The microphone does not work on this page. Type it instead'); ta.focus(); }; if (!R) return no(); rec = new R(); rec.interimResults = true; rec.lang = navigator.language || 'en-US'; const on = v => { mic.setAttribute('aria-pressed',String(v)); $('.line',f).classList.toggle('live',v); Cat.mood(v ? 'listening' : 'idle'); }; on(true); rec.onresult = e => { ta.value = [...e.results].map(r => r[0].transcript).join(''); ghost(); }; let heard = 0; rec.onaudiostart = () => heard = 1; setTimeout(() => { if (!heard && rec) { rec.abort(); no(); } },6000); rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') no(); }; rec.onend = () => { rec = null; on(false); if (ta.value.trim()) f.requestSubmit(); }; try { rec.start(); } catch { rec = null; on(false); no(); } };
+      Move.title($('label',f),first ? 260 : 120); Move.rise([$('.line',f),$('.pill',f)],first ? 420 : 240,110);
+    };
+    const play = chosen => {
+      stop(); rec && rec.abort(); DJ.playing = true; DJ.on = true; DJ.line = 0; const why = DJ.why = chosen || DJ.pick(); if (!why) { Toast('Nothing new leads out from your stars yet. Add a song first'); return ask(); } const w = DJ.song = why.w, old = $('.now .cover',stage), q = encodeURIComponent(w.title + ' ' + w.by), table = Cat.table(), mine = () => Store.has(w.id), later = () => Store.s.later.some(x => x.id === w.id);
+      if (old) { const b = old.getBoundingClientRect(), g = old.cloneNode(); Object.assign(g.style,{position:'fixed',zIndex:3,left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); document.body.append(g); if (Sky.still.matches) g.remove(); else g.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-90px) rotate(-5deg)'}],{duration:420,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'}).onfinish = () => g.remove(); }
+      el.classList.add('playing'); Cat.at('small'); Cat.mood('mixing'); Pics.find(w).then(ok => { const i = $('.now .cover',stage); if (ok && i && DJ.song === w) i.src = Store.cover(w.id); }); const about = why.star && Store.has(why.star) ? why.star : null;
+      stage.innerHTML = `<section class="now on" aria-live="polite" aria-label="Playing">${coverImg(w.id,'','cover',w.title)}<div>${H1(w.title,104)}<div class="row" data-a style="gap:4px 28px;margin-top:24px"><span>${esc(Store.by(w.id))}</span>${ext('Spotify',w.out && /spotify/.test(w.out[1]) ? w.out[1] : 'https://open.spotify.com/search/' + q)}${ext('Apple Music','https://music.apple.com/us/search?term=' + q)}</div></div><div data-a style="display:flex;align-items:center;gap:18px"><button class="round" data-tg></button><div class="bar" aria-hidden="true"><i style="transform:scaleX(0)"></i></div></div><div class="row" data-a style="gap:12px 30px"><button class="pill" data-keep></button><button class="l44" data-later></button><button class="l44" data-next>Next one</button></div><div data-why2 class="m l44" style="margin-top:-12px;min-height:44px"></div></section>
+<div class="right on"><section aria-label="Lyrics" data-a><div class="lyr"><div>${LINES.map((t,i) => `<button data-i="${i}">${t}</button>`).join('')}</div></div><p class="m" style="margin-top:10px;font-size:13px">Sample text. The song’s own lyrics go here.</p></section><section class="why" aria-label="Why this song"><h2 class="m" data-a>Why this song</h2><div data-a class="row" style="gap:2px 20px"><span>You said “${esc(DJ.said)}”</span><button class="m" data-ch>Change</button></div>${why.quote && about ? `<span data-a class="soft">You once wrote “${esc(why.quote)}” ${why.back ? 'about it' : 'about ' + esc(T(about))}.</span>` : DJ.said === 'Surprise me' ? '' : '<span data-a class="m">Nothing you have written sounds like that yet, so this one starts from a fact.</span>'}<span data-a>${esc(why.say)}</span>${about && !why.back ? `<a data-a href="#star-${about}" style="display:flex;align-items:center;gap:16px;line-height:22px">${Store.cover(about) ? coverImg(about,'width:56px;height:56px;flex:none') : ''}<span>It starts from ${esc(T(about))}<br><span class="m">${esc(Store.by(about))}</span></span></a>` : ''}${why.quote ? '<button class="m" data-mute style="align-self:flex-start">Don’t quote this again</button>' : ''}</section></div>`;
+      const cover = $('.now .cover',stage); Move.title($('h1',stage),300); Move.rise($$('[data-a]',stage),340,55); Move.fly('dj-' + w.id,{src:Store.cover(w.id),el:cover,from:table,dur:950,fade:'in'});
+      const sing = () => { const K = Math.round($('.lyr button',stage).offsetHeight); $('.lyr>div',stage).style.transform = `translateY(${K*2-DJ.line*K}px)`; $$('.lyr button',stage).forEach((b,i) => { b.style.opacity = i === DJ.line ? 1 : i < DJ.line ? .22 : i-DJ.line === 1 ? .5 : .32; b.setAttribute('aria-current',String(i === DJ.line)); }); $('.bar i',stage).style.transform = `scaleX(${(DJ.line+1)/LINES.length})`; };
+      const face = () => { const b = $('[data-tg]',stage); b.setAttribute('aria-label',DJ.on ? 'Pause' : 'Play'); b.innerHTML = `<svg aria-hidden="true" width="18" height="18" fill="currentColor">${DJ.on ? '<rect x="4" y="3" width="3.4" height="12" rx="1"/><rect x="10.6" y="3" width="3.4" height="12" rx="1"/>' : '<path d="M5 3l10 6-10 6z"/>'}</svg>`; $('[data-keep]',stage).textContent = mine() ? 'Open its star' : 'Add to my universe'; $('[data-later]',stage).textContent = later() ? 'In Later' : 'Later'; $('[data-later]',stage).hidden = mine(); };
+      clearInterval(singer); singer = setInterval(() => { if (DJ.on && !document.hidden) { DJ.line = (DJ.line+1)%LINES.length; sing(); } },3400); $('.lyr>div',stage).style.transition = 'none'; sing(); requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.lyr>div',stage); if (l) l.style.transition = ''; })); face();
+      $$('.lyr button',stage).forEach(b => b.onclick = () => { DJ.line = +b.dataset.i; sing(); }); $('[data-tg]',stage).onclick = () => { DJ.on = !DJ.on; Cat.mood(DJ.on ? 'mixing' : 'idle'); face(); }; $('[data-ch]',stage).onclick = () => ask();
+      $('[data-keep]',stage).onclick = () => { if (mine()) return go('star-' + w.id); const undo = Store.snapshot(), l = Find.links(w); if (about && !l.some(x => x[0] === about)) l.push([about,why.quote ? 'I wrote “' + why.quote + '”' : why.say,why.quote ? 'mine' : 'fact']); Store.add(w,l); Sky.sync(); refreshTotal(); Move.toNav('home',w.id,Move.box(cover)); face(); if (!reveal(w.id)) Toast(w.title + ' is in my universe',() => { undo(); Sky.sync(); refreshTotal(); if ($('[data-keep]',stage)) face(); }); };
+      const mu = $('[data-mute]',stage); if (mu) mu.onclick = () => { (Store.s.muted = Store.s.muted || []).push(why.quote); Store.save(); Move.leave(mu); Toast('That line will not be brought up again'); };
+      $('[data-later]',stage).onclick = () => { if (later()) Store.s.later = Store.s.later.filter(x => x.id !== w.id); else { Store.hold(w.id); Store.s.later.unshift({id:w.id,from:'dj'}); Move.toNav('collections',w.id,Move.box(cover)); } Store.save(); face(); };
+      $('[data-next]',stage).onclick = () => { DJ.skip.push(w.id); play((DJ.more || []).shift()); const y = $('[data-why2]',stage); y.innerHTML = `<span style="display:inline-flex;flex-wrap:wrap;gap:0 24px"><span>Passed on ${esc(w.title)}. Why?</span><button data-r="mood">Wrong mood</button><button data-r="taste">Not my taste</button><button data-r="known">Know it too well</button></span>`; Move.rise([y.firstChild],500); $$('button',y).forEach(b => { b.style.color = 'var(--t)'; b.onclick = () => { if (b.dataset.r !== 'known' && about) DJ.less[about] = (DJ.less[about] || 0)+(b.dataset.r === 'taste' ? 3 : 1.5); if (b.dataset.r === 'known') { Store.s.mix = Math.min(100,Store.s.mix+15); $('#mix',el).value = Store.s.mix; Store.save(); } Move.swap(y,b.dataset.r === 'known' ? 'Going a little further out next time.' : b.dataset.r === 'taste' ? 'Less like that one, then.' : 'Listening more closely to your words.'); }; }); };
+    };
+    /* while a song plays, the cat is the way back: an empty line, ready for another moment */
+    Cat.el.onclick = () => { if (DJ.playing) { DJ.said = ''; DJ.skip = []; ask(); if (!Sky.narrow()) $('#say',stage).focus({preventScroll:true}); } else $('form',stage).requestSubmit(); };
+    p.leave = () => { stop(); rec && rec.abort(); ctl && ctl.abort(); DJ.turn = (DJ.turn || 0)+1; clearInterval(singer); Cat.at('off'); }; p.esc = () => DJ.playing && ask(); DJ.playing && DJ.why ? play(DJ.why) : ask(true);
+  },
+  slot:(p,id) => $('.right [data-cover="' + id + '"]',p.el) || $('.now [data-cover="' + id + '"]',p.el)
+};
+
+/* ------------------------------------------------------------------ add a star */
+const MAKER = {Song:'Sung by',Album:'Artist',Film:'Director',Series:'Made by',Book:'Author',Person:'What they do',Game:'Made by',Theme:'In a few words'}, NAMED = ['A place','A feeling','A time','A person'];
+const ADD = {q:'',cat:'All'};
+PAGES.add = {
+  bg:'detail', nav:'', scrollNarrow:true, ok:r => !r.id || !!Store.work(r.id), camera(r,o) { Sky.go(Sky.narrow() && !r.id ? 'away' : 'star',o); }, html:() => '<div data-pic></div><div class="side on"></div>',
+  mount(p,r) {
+    const el = p.el, side = $('.side',el), pic = $('[data-pic]',el); let q = r.id ? '' : ADD.q, shelf = [], found = [], asked = [], net = 'idle', claude = 'idle', full = false, timer, ctl, pick = null, on = {}, note = '', stop = () => {}, undo, qi = 0, pics = '', edit = false;
+    const lift = () => { pick = null; pics = ''; edit = false; pic.innerHTML = ''; Sky.draft(null); Sky.S.focus = null; Sky.S.lock = false; Sky.S.placed = false; Sky.S.zoom = 1; };
+    const own = (name,kind) => { const theme = kind === 'Theme'; return {id:'c' + Date.now().toString(36),title:cap(name),by:theme ? 'A feeling I named' : '',year:'',kind,cat:KINDS[kind],genre:theme ? ['A feeling'] : [],tags:[],more:{},out:null,line:theme ? 'Only my own words here. Nothing is looked up.' : 'Added by hand.',img:'',at:'hand',own:true}; };
+    const line = w => [w.kind,w.kind === 'Person' ? w.by : w.by,w.year].filter(Boolean).join(', '), same = (a,b) => a.kind === b.kind && Mind.norm(a.title) === Mind.norm(b.title) && (!a.year || !b.year || Math.abs(a.year-b.year) < 2 || a.cat === 'Music') && (a.cat !== 'Music' || Mind.norm(a.by).slice(0,6) === Mind.norm(b.by).slice(0,6));
+    /* one list: what came with the page, what the open catalogues found, what Claude found. The same thing is shown once. */
+    const merged = () => { const out = []; for (const w of [...asked,...shelf,...found]) { const had = out.find(o => same(o,w)); if (had) { if (!had.img && w.img) had.img = w.img; if (!had.out) had.out = w.out; if (!had.by) had.by = w.by; } else if (!Store.ids().some(id => same(Store.work(id),w))) out.push(w); } const t = Mind.norm(q.split(',')[0]); return out.map((w,i) => [w,asked.includes(w) ? -2 : Mind.norm(w.title) === t || (w.aka || '').split(' ').some(x => Mind.norm(x) === t) ? -1 : 0,i]).sort((a,b) => a[1]-b[1] || a[2]-b[2]).map(x => x[0]); };
+    const paint = anim => {
+      const box = $('[data-found]',side); if (!box) return; const t = q.trim(), url = /^https?:\/\//i.test(t); if (!t) { box.innerHTML = ''; return; }
+      const k = Mind.norm(t), mine = url ? [] : Store.ids().filter(id => { const w = Store.work(id); return Mind.norm(w.title + (w.aka || '') + w.by).includes(k); }).slice(0,3), all = merged(), counts = Object.fromEntries(CATS.map(c => [c,all.filter(w => w.cat === c).length])), kinds = CATS.filter(c => counts[c]), cat = counts[ADD.cat] ? ADD.cat : 'All', list = cat === 'All' ? all : all.filter(w => w.cat === cat), few = full ? 40 : 6, row = (w,i,tail) => (Covers.known.set(w.id,w),'') + `<button class="hit" data-${tail === 'Open' ? 'm' : 'i'}="${esc(tail === 'Open' ? w.id : i)}"><img class="cover" data-cover="${esc(w.id)}" src="${esc(tail === 'Open' ? Store.cover(w.id) : w.img && !Covers.bad.has(w.img) ? w.img : Covers.draw(w))}" alt="" style="object-position:${w.pos || ''}"><span><b>${esc(w.title)}</b><span class="m">${esc(line(w))}</span></span><em>${esc(tail || '')}</em></button>`;
+      box.innerHTML = `${mine.length ? `<h2 class="m" style="margin:18px 0 4px">In my universe</h2>${mine.map(id => row(Store.work(id),0,'Open')).join('')}` : ''}
+${kinds.length > 1 ? `<div class="tabs" style="margin-top:8px">${['All',...kinds].map(c => `<button data-c="${c}" aria-pressed="${c === cat}">${c}<small>${c === 'All' ? all.length : counts[c]}</small></button>`).join('')}</div>` : list.length ? `<h2 class="m" style="margin:18px 0 4px">${list.length === 1 ? 'One match' : list.length + ' matches'}</h2>` : ''}
+${list.slice(0,few).map((w,i) => row(w,i,'')).join('')}${list.length > few && !full ? `<button class="l44" data-full>Show ${Math.min(34,list.length-few)} more</button>` : ''}
+${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)">Looking online</p>' : claude === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)">Claude is looking it up. This can take half a minute</p>' : claude === 'failed' ? '<p class="m" role="status" style="margin-top:14px">Claude could not find it this time.</p>' : Mind.on && claude === 'idle' && !url ? `<button class="u l44" data-ask style="margin-top:6px">${all.length ? 'Not here? Look it up with Claude' : 'Look it up with Claude'}</button>` : !all.length && net === 'done' && !url ? `<p class="m" style="margin-top:18px">Nothing here matches “${esc(t)}”.${Net.shut ? ' This preview cannot search the web.' : ''}</p>` : ''}
+<section style="margin-top:26px" aria-label="Add it myself"><h2 class="m">${url ? 'Keep this link as' : 'Add “' + esc(t.length > 30 ? t.slice(0,30) + '…' : t) + '” myself, as a'}</h2><div class="kinds">${Object.keys(KINDS).map(x => `<button data-k="${x}">${x}</button>`).join('')}</div></section>`;
+      $$('[data-i]',box).forEach(b => b.onclick = () => choose(list[b.dataset.i],$('img',b))); $$('[data-m]',box).forEach(b => b.onclick = () => go('star-' + b.dataset.m)); $$('[data-c]',box).forEach(b => b.onclick = () => { ADD.cat = b.dataset.c; full = false; paint(true); }); const f = $('[data-full]',box); if (f) f.onclick = () => { full = true; paint(); };
+      const a = $('[data-ask]',box); if (a) a.onclick = askClaude; $$('[data-k]',box).forEach(b => b.onclick = () => { const w = own(url ? 'New star' : t,b.dataset.k); if (url) w.out = ['Link',t]; choose(w); });
+      if (anim) Move.rise($$('.hit,h2,.tabs,.kinds',box),0,24);
+    };
+    const askClaude = async () => { const t = q.trim(), c = new AbortController(); ctl && ctl.abort(); ctl = c; claude = 'looking'; net = 'done'; paint(); try { const l = await Mind.find(t,c.signal); if (c !== ctl) return; asked = l; claude = l.length ? 'done' : 'failed'; ADD.cat = 'All'; } catch (e) { if (c !== ctl) return; claude = 'failed'; } paint(true); };
+    const look = () => {
+      clearTimeout(timer); ctl && ctl.abort(); ctl = null; ADD.q = q; found = []; asked = []; claude = 'idle'; full = false; const t = q.trim(), url = /^https?:\/\//i.test(t); $('[data-idle]',side).hidden = !!t; $('[data-clear]',side).hidden = !q; shelf = t && !url ? Search.shelf(t) : []; net = !t || Net.shut ? 'done' : 'looking'; paint(); if (!t || Net.shut) return;
+      timer = setTimeout(async () => { const c = ctl = new AbortController(), late = setTimeout(() => c.abort(),9000); try { found = url ? [await Search.link(t,c.signal)] : await Search.online(t,c.signal); } catch {} clearTimeout(late); if (c !== ctl) return; net = 'done'; paint(); },480);
+    };
+    const ask = first => {
+      lift(); if (!first && Sky.narrow()) Sky.go('away'); el.classList.add('asking'); note = ''; const wait = Store.s.later.slice(0,3); Films.load().then(() => { if (!pick && el.isConnected && q.trim() && $('[data-found]',side)) { shelf = Search.shelf(q); paint(); } });
+      side.innerHTML = `<label for="q" data-h style="margin:40px 0 0 -.05em;font-size:min(88px,18vw);line-height:.94;font-weight:500;letter-spacing:-.075em">What stayed<br>with you?</label><div class="line" style="margin-top:34px;flex:none"><div class="say"><div class="ghost" aria-hidden="true" style="white-space:nowrap;overflow:hidden"><span></span><i class="caret"></i></div><input id="q" autocomplete="off" value="${esc(q)}"></div><button class="m" data-clear hidden>Clear</button></div><div data-idle style="flex:none"><p class="m" style="margin-top:18px">A song, a film, a game, a book, a person, a feeling. A word works too, such as jazz or Korean.</p>${wait.length ? `<section style="margin-top:60px"><h2 class="m" style="margin-bottom:8px">Waiting in Later</h2>${wait.map(l => `<button class="hit" data-l="${esc(l.id)}">${Store.cover(l.id) ? coverImg(l.id) : '<i class="dot"></i>'}<span><b>${esc(T(l.id))}</b><span class="m">${esc(line(Store.work(l.id)))}</span></span></button>`).join('')}</section>` : ''}</div><div data-found style="flex:none;margin-top:14px"></div>`;
+      const i = $('#q',side), g = $('.ghost',side), ghost = () => { g.style.visibility = i.value ? 'hidden' : ''; $('.caret',g).hidden = document.activeElement === i; }; stop(); stop = typist($('span',g),['La La Land','Sunset Glow, BIGBANG','Golden hour, the feeling','Kafka on the Shore'],() => !i.value); i.oninput = () => { q = i.value; ghost(); look(); }; i.onfocus = i.onblur = ghost; ghost(); i.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { const b = $('[data-i]',side) || $('[data-ask]',side); b && b.click(); } };
+      $('[data-clear]',side).onclick = () => { q = i.value = ''; ghost(); look(); i.focus(); }; $$('[data-l]',side).forEach(b => b.onclick = () => choose(Store.work(b.dataset.l),$('img',b))); if (q) look(); Move.title($('[data-h]',side),first ? 380 : 60); Move.rise([$('.line',side),...$$('[data-idle]>p,[data-idle] h2,[data-idle] .hit',side)],first ? 480 : 160,50); if (!first) i.focus();
+    };
+    const tie = () => { const l = Find.links(pick.w), was = new Set(pick.links.map(x => x[0])); pick.links = l; l.forEach(x => { if (!was.has(x[0])) on[x[0]] = true; }); if (!pick.set) { pick.p = Store.spot(l.filter(x => on[x[0]])); } draft(); ties(); };
+    const draft = () => { const l = pick.links.filter(x => on[x[0]]); Sky.draft({id:pick.w.id,work:pick.w,links:l,p:pick.p}); };
+    const choose = (w,img) => {
+      stop(); clearTimeout(timer); ctl && ctl.abort(); ctl = null; const from = Move.box(img), links = Find.links(w); pick = {w,links,p:Store.spot(links)}; on = Object.fromEntries(links.map(l => [l[0],true])); edit = !!w.own; el.classList.remove('asking'); side.scrollTop = 0; el.scrollTop = 0; draft(); if (Sky.narrow()) Sky.go('star'); Object.assign(Sky.S,{focus:w.id,lock:true,placed:false,cover:[232,232,8],zoom:1,lit:.1,scroll:0}); Sky.turn(w.id); drawPic(); review();
+      const c = $('[data-pic] .cover',el); if (c) { if (from) Move.fly('new',{src:c.src,el:c,from,dur:1000}); else Move.reveal([c],260); } else Move.rise($$('.spot',el),300);
+      Pics.find(w).then(ok => { if (ok && pick && pick.w === w) drawPic(); });
+      if (w.kind === 'Song' && !w.own && !WORKS[w.id] && !Net.shut) { const s = $('[data-look]',side); s.hidden = false; s.textContent = 'Looking up who made it'; Search.fill(w).then(x => { const keep = {...w.more}; Object.assign(w,x,{more:{...x.more,...keep}}); }).catch(() => {}).finally(() => { if (pick && pick.w === w && $('[data-look]',side)) { $('[data-look]',side).hidden = true; facts(); tie(); } }); }
+    };
+    const drawPic = () => { const w = pick.w, th = w.cat === 'Themes', src = pics || (th ? '' : w.img && !Covers.bad.has(w.img) ? w.img : Covers.draw(w)), [a,b] = th ? [232,232] : shape(w); pic.innerHTML = `<figure class="spot" style="width:${a}px;height:${b}px">${src ? `<img class="cover" data-cover="${esc(w.id)}" src="${esc(src)}" alt="${esc(w.title)}" style="width:100%;height:100%;object-position:${w.pos || ''}">` : '<label class="blank" style="width:100%;height:100%">Add a photo<input class="sr" type="file" accept="image/*"></label>'}${src && (w.own || th) ? '<label class="under u">Use my own picture<input class="sr" type="file" accept="image/*"></label>' : ''}</figure>`; const i = $('input',pic); if (i) i.onchange = () => photo(i.files[0],u => { pics = u; drawPic(); }); if (Sky.S.focus === w.id) Sky.S.cover = [a,b,w.own ? 46 : 8]; };
+    /* what is known about it. Everything can be changed, by hand, before it is placed. */
+    const facts = () => {
+      const w = pick.w, b = $('[data-meta2]',side), theme = w.cat === 'Themes', known = Object.entries(w.more || {}).filter(([,v]) => v), open = b.dataset.open || edit, film = w.kind === 'Film' || w.kind === 'Series', keys = [...new Set([...(FIELDS[w.cat] || []),...Object.keys(w.more || {})])].filter(k => !(film && k === 'Director, writer'));
+      b.innerHTML = `${edit ? '' : `<div style="display:flex;flex-wrap:wrap;gap:4px 28px"><span>${esc([w.by,w.year].filter(Boolean).join(', '))}</span><span class="m">${esc((w.genre || []).join(', '))}</span>${w.out ? ext(w.out[0],w.out[1]) : ''}<span style="margin-left:auto;display:flex;gap:24px">${known.length ? `<button class="m" data-mo>${open ? 'Show less' : 'Show more'}</button>` : ''}<button data-ed>Edit</button></span></div>`}${edit ? `<div class="opt" role="group" aria-label="What is it" style="margin-top:0">${Object.keys(KINDS).map(k => `<button data-kd="${k}" aria-pressed="${k === w.kind}">${k}</button>`).join('')}</div><div class="facts" style="padding-top:14px"><label class="m">Name<input class="ed" data-f="title" value="${esc(w.title)}"></label>${theme ? `<div><span class="m">It is</span><span class="opt" style="margin:0;line-height:24px;gap:0 18px">${NAMED.map(n => `<button data-nm="${n}" aria-pressed="${(w.genre || [])[0] === n}">${n}</button>`).join('')}</span></div>` : `<label class="m">${MAKER[w.kind]}<input class="ed" data-f="by" value="${esc(w.by)}"></label>${w.kind === 'Person' ? '' : `<label class="m">First released<input class="ed" data-f="year" inputmode="numeric" maxlength="4" value="${esc(w.year)}"></label>`}<label class="m">Genre<input class="ed" data-f="genre" value="${esc((w.genre || []).join(', '))}"></label>${keys.map(k => `<label class="m">${esc(k)}<input class="ed" data-fk="${esc(k)}" value="${esc((w.more || {})[k] || '')}"></label>`).join('')}`}</div><div class="m" style="display:flex;gap:24px;margin-top:14px"><span>The name is enough. The rest can wait.</span><button data-ed style="margin-left:auto;color:var(--t)">Done</button></div>` : open ? `<div class="facts">${known.map(([k,v]) => `<div><span class="m">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>` : ''}`;
+      const m = $('[data-mo]',b); if (m) m.onclick = () => { open ? delete b.dataset.open : b.dataset.open = 1; facts(); }; $('[data-ed]',b).onclick = () => { edit = !edit; if (!edit) { drawPic(); tie(); } facts(); title(); };
+      $$('[data-f],[data-fk]',b).forEach(i => { i.oninput = () => { const v = i.value; if (i.dataset.fk) v.trim() ? w.more[i.dataset.fk] = v.trim() : delete w.more[i.dataset.fk]; else w[i.dataset.f] = i.dataset.f === 'genre' ? Mind.split(v) : i.dataset.f === 'title' ? v : v.trim(); if (film && i.dataset.f === 'by') v.trim() ? w.more['Director, writer'] = v.trim() : delete w.more['Director, writer']; if (i.dataset.f === 'title') title(); }; i.onchange = () => { if (!w.title.trim()) w.title = 'Untitled'; if (i.dataset.f === 'title' || i.dataset.f === 'by') drawPic(); tie(); }; });
+      $$('[data-kd]',b).forEach(x => x.onclick = () => { w.kind = x.dataset.kd; w.cat = KINDS[w.kind]; if (w.cat === 'Themes') { w.by = 'A feeling I named'; w.genre = ['A feeling']; } else if (/ I named$/.test(w.by)) { w.by = ''; w.genre = []; } $('[data-kind]',side).textContent = w.kind; asks(); drawPic(); facts(); tie(); });
+      $$('[data-nm]',b).forEach(x => x.onclick = () => { w.genre = [x.dataset.nm]; w.by = x.dataset.nm + ' I named'; facts(); });
+    };
+    const title = () => { const h = $('h1',side), t = pick.w.title || 'Untitled'; h.textContent = t; h.className = isZh(t) ? 'zh' : ''; h.style.fontSize = `min(${size(t,80)}px,${t.length > 17 ? 12 : 17}vw)`; };
+    const asks = () => { const a = (ASK[pick.w.cat] || ASK.Themes); $('[data-ask]',side).textContent = a[qi%a.length]; };
+    const ties = () => { const box = $('[data-ties]',side); if (!box) return; box.innerHTML = pick.links.length ? `<h2 class="m" style="margin-bottom:6px">Link it to</h2>${pick.links.map(([id,why,k]) => `<button class="tie" data-t="${id}" aria-pressed="${!!on[id]}"><i><svg aria-hidden="true" width="12" height="12" fill="none" stroke="#07100F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.4l2.4 2.4 4.6-5.4"/></svg></i><b>${esc(T(id))}</b><span class="m">${esc(why)}</span><em class="m" style="font-style:normal">${k === 'fact' ? 'Fact' : k === 'mine' ? 'My memory' : 'Suggested'}</em></button>`).join('')}` : '<p class="m">Nothing I keep is tied to it yet. It can shine alone.</p>'; $$('[data-t]',box).forEach(b => b.onclick = () => { on[b.dataset.t] = !on[b.dataset.t]; b.setAttribute('aria-pressed',String(on[b.dataset.t])); draft(); }); };
+    const review = () => {
+      const w = pick.w;
+      side.innerHTML = `<section><div class="m" data-up style="display:flex;justify-content:space-between;gap:24px"><span data-kind>${esc(w.kind)}</span><button data-back>Choose another</button></div>${H1(w.title,80)}<div data-meta2 data-up></div><p role="status" data-look hidden style="color:var(--glow);margin-top:4px"></p></section>
+<section class="note" data-up style="margin-top:44px" aria-label="My note"><div class="ask" style="padding-bottom:14px"><label for="n" data-ask></label><button class="m" data-q>Ask me something else</button></div><div class="paper"><div aria-hidden="true" style="min-height:45px">​</div><textarea id="n" placeholder="One line is enough, or leave it for later.">${esc(note)}</textarea></div></section>
+<section data-up data-ties style="margin-top:36px" aria-label="Links"></section>
+<div class="row" data-up style="flex:none;margin-top:auto;padding-top:32px"><button class="pill" data-place>Place it in my sky</button><button class="l44" data-later>Later</button></div>`;
+      facts(); asks(); ties(); const ta = $('#n',side), ink = $('.paper>div',side); ink.textContent = note + '​'; ta.oninput = () => { note = ta.value; ink.textContent = note + '​'; Sky.S.lit = .1+Math.min(.9,note.length/170); };
+      $('[data-q]',side).onclick = () => { qi++; asks(); Move.rise([$('[data-ask]',side)],0); }; $('[data-back]',side).onclick = () => ask();
+      $('[data-place]',side).onclick = place; $('[data-later]',side).onclick = () => { finish(); if (!WORKS[w.id] || w.made) Store.s.custom[w.id] = w; Store.s.later = [{id:w.id,from:(pick.links[0] || [])[0] || ''},...Store.s.later.filter(x => x.id !== w.id)]; Store.save(); const b = Move.box($('[data-pic] .cover',el)); if (b) Move.toNav('collections',w.id,b); const t = w.title; lift(); done(t,'is waiting in Later.',`<button class="pill" data-more>Add another</button><a class="u l44" href="#collections">See Later</a>`); };
+      Move.title($('h1',side),140); Move.rise($$('[data-up]',side),220,70);
+    };
+    const finish = () => { const w = pick.w; w.title = w.title.trim() || 'Untitled'; delete w.own; if (WORKS[w.id] && WORKS[w.id] !== w) { const {img,...rest} = w; Object.assign(WORKS[w.id],rest); if (img) WORKS[w.id].img = img; (Store.s.more = Store.s.more || {})[w.id] = w.more; } ADD.q = ''; };
+    const done = (t,say,buttons,counts = '') => { side.innerHTML = `<section aria-live="polite" style="margin:auto 0;display:flex;flex-direction:column;gap:26px"><div>${H1(t,120)}<p class="m" data-up style="font-size:33px;line-height:1.36;letter-spacing:-.025em">${say}</p></div>${counts}<div class="row" data-up style="margin-top:18px">${buttons}</div></section>`; Move.title($('h1',side),120); Move.rise($$('[data-up]',side),300,110); $('[data-more]',side).onclick = () => { q = ''; shelf = found = asked = []; net = 'idle'; ask(); }; };
+    const place = () => {
+      finish(); const w = pick.w, keep = pick, n0 = Object.keys(Store.s.stars).length, l0 = Store.s.links.length, b = $('[data-pic] .cover',el), from = Move.box(b), src = b && b.src, links = pick.links.filter(l => on[l[0]]); undo = Store.snapshot(); Store.add(w,links,{p:pick.p,note,photo:pics}); Sky.draft(null); Object.assign(Sky.S,{placed:true,zoom:.9,cover:null}); refreshTotal();
+      pic.innerHTML = ''; if (from) Move.fly('new',{src,pos:w.pos,from,to:() => { const s = Sky.pos(w.id); return s ? {x:s.x,y:s.y,w:8,h:8} : null; },dur:1500,fade:'out'});
+      done(w.title,'is in my universe now.',`<button class="pill" data-more>Add another</button><a class="u l44" href="#star-${w.id}">Open its star page</a><a class="u l44" href="#home">See my universe</a><button class="m l44" data-undo>Undo</button>`,`<p class="counts" data-up style="flex:none"><span><b data-n>${n0}</b>stars</span><span><b data-l>${l0}</b>connections</span></p>`);
+      setTimeout(() => { if ($('[data-n]',side)) { Move.tick($('[data-n]',side),n0+1); Move.tick($('[data-l]',side),l0+links.length); } },900); if (!reveal(w.id) && w.at === 'Looked up by Claude' && Mind.on && Mind.web) enrich(w.id).then(() => reveal(w.id)).catch(() => {}); $('[data-undo]',side).onclick = () => { undo(); refreshTotal(); pick = keep; draft(); Object.assign(Sky.S,{focus:w.id,lock:true,placed:false,zoom:1,cover:[232,232,8]}); Sky.turn(w.id); drawPic(); review(); };
+    };
+    p.leave = () => { stop(); clearTimeout(timer); ctl && ctl.abort(); if (pick && !Store.has(pick.w.id)) Sky.draft(null); }; p.tap = id => { if (id && Store.has(id) && (!pick || id !== pick.w.id || Sky.S.placed)) go('star-' + id); };
+    Mind.ready.then(ok => { if (ok && !pick && el.isConnected) paint(); });
+    if (r.id && Store.has(r.id)) return go('star-' + r.id); if (r.id) choose({...Store.work(r.id),more:{...Store.work(r.id).more}}); else ask(true);
+  },
+  tap(id) { page.tap && page.tap(id); }, slot:(p,id) => $('[data-pic] [data-cover="' + id + '"]',p.el), delay:420
+};
+
+/* ------------------------------------------------------------------ going from one page to the next */
+const viewOf = v => v === 'near' || v === 'cat' ? 'home' : v;
+const parse = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} const i = h.indexOf('-'), r = i < 0 ? {view:h,id:''} : {view:h.slice(0,i),id:h.slice(i+1)}, P = PAGES[viewOf(r.view)]; if (!P || (r.view === 'near' && !Store.has(r.id)) || (r.view === 'cat' && !CATS.some(c => c.toLowerCase() === r.id)) || (P.ok && !P.ok(r))) return {view:'home',id:''}; return r; };
+function build(r) {
+  const P = PAGES[viewOf(r.view)], el = document.createElement('div'); el.className = 'page' + (P.scroll || (P.scrollNarrow && Sky.narrow()) ? ' scroll' : ''); el.innerHTML = P.html(r); $('#pages').append(el); const p = {el,P}; P.mount(p,r);
+  if (P.scrollNarrow && Sky.narrow()) { el.addEventListener('scroll',() => Sky.S.scroll = el.scrollTop,{passive:true}); el.addEventListener('click',e => { if (e.target === el || e.target.closest('.spot,[data-pic]') === e.target) Sky.tap(e.clientX,e.clientY); }); } return p;
+}
+function route() {
+  const next = parse(), prev = cur; if (prev && prev.view === next.view && prev.id === next.id) return; const P = PAGES[viewOf(next.view)], old = page, same = old && old.P === P && P.update; cur = next;
+  // Keep the category camera and selection on the existing navigation trail.
+  if (prev?.view === 'cat' && !same) {
+    prev.camera = {yaw:Sky.cam.yaw, pitch:Sky.cam.pitch, zoom:Sky.S.zoom, selected:Sky.S.peek};
   }
-  drag = null;
-  canvas.style.cursor = 'grab';
-  const found = clicked ? hit(event.clientX,event.clientY) : null;
-  if (found?.n.faint) openCandidate(found.n);
-  else if (found) show(found.n.id);
-  saveCamera();
+  if (next.view === 'cat' && !same) {
+    const origin = trail.find(item => item.view === 'cat' && item.id === next.id);
+    next.camera = origin?.camera;
+  }
+  document.title = next.id && Store.work(next.id) ? T(next.id) + ' · my universe' : 'my universe';
+  $$('[data-bg]').forEach(i => i.classList.toggle('on',i.dataset.bg === P.bg)); $$('[data-nav]').forEach(a => a.dataset.nav === P.nav ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  const main = ['home','collections','archive','dj'].includes(viewOf(next.view)), act = $('#act'), last = trail[trail.length-1]; if (main) trail = [next]; else if (prev && ['view','open','thread'].includes(next.view)) trail = [...trail.filter(t => t.view !== next.view),next];
+  const from = [...trail].reverse().find(t => t !== next) || {view:'home',id:''}; act.write(main ? 'Add New Star' : 'Close'); act.href = '#' + (main ? 'add' : next.view === 'star' && ['home','near'].includes(from.view) || next.view === 'explore' && ['home','near'].includes(from.view) ? 'near-' + next.id : next.view === 'add' ? (['home','near'].includes(from.view) ? 'home' : from.view + (from.id ? '-' + from.id : '')) : from.view + (from.id ? '-' + from.id : ''));
+  /* where covers are now, before anything moves */
+  const ids = [...new Set([prev && prev.id,next.id,...(next.view === 'open' ? threadOf(next.id).ids : []),...(prev && prev.view === 'open' && old.el ? $$('.cards [data-cover]',old.el).map(i => i.dataset.cover) : [])].filter(id => id && Store.work(id) && Store.cover(id)))], was = {};
+  if (old) for (const id of ids) { const s = old.P.slot && old.P.slot(old,id), b = s && Move.box(s); if (Move.inView(b)) { was[id] = {...b,pos:getComputedStyle(s).objectPosition}; s.style.visibility = 'hidden'; } else { const q = Sky.pos(id); if (q && Sky.cam.a > .3) was[id] = {x:q.x,y:q.y,w:Math.max(10,q.half*2),h:Math.max(10,q.half*2),star:true}; } }
+  P.camera(next,{dive:next.view === 'star' && prev ? .3 : 0,dur:next.view === 'star' || (prev && prev.view === 'star') ? (next.view === 'star' ? 1200 : 1000) : 1100,cut:!prev && false});
+  if (same && !(next.view === 'view' && !old)) { P.update(old,next); }
+  else { if (old) { old.leave && old.leave(); Move.leave(old.el); } page = null; page = build(next); if (viewOf(next.view) !== 'home') { const d = prev ? P.delay || 180 : 300; if (next.view !== 'view') Move.title($('.side h1,.found h1,.body>div>h1:not([data-title])',page.el),d-60); Move.rise($$('[data-up]',page.el),d,70); } if (next.view === 'open') Move.reveal($$('.cards .bare,.cards .cover',page.el).filter(c => !ids.includes(c.dataset.cover)),520); }
+  if (viewOf(next.view) === 'dj') {} else if (old && old.P === PAGES.dj) Cat.at('off');
+  for (const id of ids) { const a = was[id], to = P.slot && page && P.slot(page,id), b = to && Move.box(to), src = Store.cover(id), pos = Store.work(id).pos, near = next.view === 'star' || (prev && prev.view === 'star');
+    if (b && Move.inView(b)) { const q = a || (Sky.pos(id) && Sky.cam.a > .3 ? {...Sky.pos(id),w:10,h:10,star:true} : null); if (q && prev) Move.fly(id,{src,pos,el:to,from:q,follow:next.view === 'star' || next.view === 'near' ? id : null,dur:next.view === 'star' ? 1200 : next.view === 'near' ? 1050 : 850,soft:!near && !q.star,fade:q.star ? 'in' : null}); else if (next.view !== 'home') Move.reveal([to],320); }
+    else if (a && !a.star) Move.fly(id,{src,pos:a.pos,from:a,to:() => { const s = Sky.pos(id); return s ? {x:s.x,y:s.y,w:6,h:6} : null; },dur:Sky.PLACE === 'away' ? 400 : 900,fade:'out'}); }
+  if (next.view === 'star' && prev && prev.view === 'cat') Sky.S.hide = next.id;
 }
-canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endPlanetGesture;
-canvas.onpointerleave = () => { planetPointer.present = false; };
-window.addEventListener('blur', () => { planetPointer.present = false; });
-const zoomSlider = $('#zoom-slider');
-const zoomValue = $('#zoom-value');
-
-function setZoom(value) {
-  delayPlanetRotation();
-  const min = Number(zoomSlider.min) / 100;
-  const max = Number(zoomSlider.max) / 100;
-  camera.zoom = Math.max(min, Math.min(max, value));
-  const percent = Math.round(camera.zoom * 100);
-  zoomSlider.value = percent;
-  zoomSlider.setAttribute('aria-valuetext', percent + '%');
-  zoomValue.value = percent + '%';
-}
-
-function saveCamera() {
-  state.camera = {...camera};
-  save();
-}
-
-setZoom(camera.zoom);
-zoomSlider.oninput = () => setZoom(zoomSlider.valueAsNumber / 100);
-zoomSlider.onchange = saveCamera;
-
-let wheelTimer;
-canvas.addEventListener('wheel', event => {
-  event.preventDefault();
-  setZoom(camera.zoom * Math.exp(-event.deltaY * .001));
-  clearTimeout(wheelTimer);
-  wheelTimer = setTimeout(saveCamera, 250);
-}, {passive:false});
-
-function reset() {
-  planetAngle = 0;
-  Object.assign(camera, defaults.camera);
-  Object.assign(target, {x:0,y:0,z:0});
-  setZoom(camera.zoom);
-  saveCamera();
-}
-
-$('#reset').onclick = () => { closeDetails(); reset(); };
-function motionButton(){$('#motion').textContent=paused?'▷':'Ⅱ';$('#motion').setAttribute('aria-label',paused?'Resume ambient motion':'Pause ambient motion');$('#motion').setAttribute('aria-pressed',String(paused));}motionButton();$('#motion').onclick=()=>{paused=!paused;delayPlanetRotation();motionButton();};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!details.open&&!addDialog.open&&round){closeDetails();}});if(storageWarning)toast('Saved data could not be read; starting a fresh session.');
-requestAnimationFrame(draw);
-})();
+Sky.ontap = id => { const P = PAGES[viewOf(cur.view)]; P.tap && P.tap(id); };
+Sky.onhold = id => { if (Store.has(id)) go('explore-' + id); };
+addEventListener('hashchange',route);
+addEventListener('keydown',e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; } if (e.key === 'Escape') { if (page && page.esc && DJ.playing && cur.view === 'dj') page.esc(); else if ($('#act').dataset.says === 'Close') $('#act').click(); else if (cur.view === 'cat' && Sky.S.peek) page.peek(null); else if (cur.view !== 'home' && viewOf(cur.view) === 'home') go('home'); } page && page.key && page.key(e); });
+let wideWas = Sky.narrow(); addEventListener('resize',() => { if (Sky.narrow() !== wideWas) { wideWas = Sky.narrow(); if (page) { page.leave && page.leave(); remake(); } } });
+refreshTotal(); introDelay = 1500; Sky.sync(true); route(); Sky.start(); introDelay = 120; setTimeout(() => Pics.warm(),2500);

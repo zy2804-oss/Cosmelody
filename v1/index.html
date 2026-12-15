@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080e12"><meta name="description" content="A living personal universe of art, music, and the things that move you."><title>My Universe — A constellation of you</title><link rel="stylesheet" href="style.css?v=live-camera-1"><script src="data.js" defer></script><script src="artwork/catalog.js?v=3" defer></script><script src="script.js?v=live-camera-1" defer></script></head>
+<body><canvas id="universe" aria-label="Rotating 3D sphere of artwork stars. Drag to orbit; pinch or scroll to zoom. Use Archive to access stars by keyboard."></canvas><div class="grain" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="#" aria-label="My Universe home"><span class="brandmark">✳</span> my universe</a>
+  <nav aria-label="Main navigation">
+    <button class="nav active" data-view="universe" aria-current="page" aria-label="My Universe"><span data-scramble>MY UNIVERSE</span></button>
+    <button class="nav" data-view="curation" aria-label="Collections"><span data-scramble>COLLECTIONS</span></button>
+    <button class="nav" data-view="archive" aria-label="Archive" aria-describedby="nav-count"><span data-scramble>ARCHIVE</span> <span id="nav-count"></span></button>
+  </nav>
+  <button id="add-open" class="pill" aria-label="Add a star"><span aria-hidden="true">＋</span> <span data-scramble>Add a star</span></button>
+</header>
+<main>
+<div id="category-legend" role="group" aria-label="Star categories">
+  <button type="button" data-category="Music" style="--color:#70e2f2" aria-pressed="false" aria-label="Music">Music</button>
+  <button type="button" data-category="Screen &amp; games" style="--color:#f9be78" aria-pressed="false" aria-label="Screen and games">Screen &amp; games</button>
+  <button type="button" data-category="Books &amp; writing" style="--color:#b997f8" aria-pressed="false" aria-label="Books">Books</button>
+  <button type="button" data-category="People" style="--color:#f290ba" aria-pressed="false" aria-label="People">People</button>
+  <button type="button" data-category="Cultural sources" style="--color:#89e7ac" aria-pressed="false" aria-label="Sources">Sources</button>
+  <button type="button" data-category="Themes" style="--color:#8ba9f8" aria-pressed="false" aria-label="Themes">Themes</button>
+</div>
+<p id="category-status" class="sr-only" role="status"></p>
+<button id="universe-preview" type="button" hidden></button>
+<div id="empty-universe" class="hidden"><h1>Your universe starts here.</h1><button id="first-star" class="pill light">Add your first star</button></div><div id="universe-meta"><span class="tiny">A LIVING PERSONAL UNIVERSE</span><p><strong id="star-count">0</strong> stars <span>·</span> <strong id="connection-count">0</strong> connections</p></div>
+<section id="dj" class="surface hidden" aria-label="Personal DJ"><form id="dj-form"><div class="dj-input"><textarea id="context" aria-label="Your moment" rows="2" placeholder="What’s your mood?" required></textarea><button type="button" id="voice" class="round" aria-label="Voice input">◉</button><button class="round" aria-label="Find music">✦</button></div></form><div class="dj-console" aria-label="Electronic DJ console"><div class="deck" aria-hidden="true"><div class="vinyl"><span></span></div><div class="deck-lights"></div></div><div class="mixer"><div class="vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="knobs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="sr-only" for="crossfader">Discovery mix</label><input id="crossfader" type="range" min="0" max="100" value="65" aria-label="Discovery mix"><div class="console-actions"><button id="mix-button" type="button" class="round" aria-label="Find music">▶</button><button id="saved-tracks" type="button" class="round" aria-label="Saved songs">♡</button></div></div><div class="deck" aria-hidden="true"><div class="vinyl"><span></span></div><div class="deck-lights"></div></div></div><p id="voice-status" role="status"></p><div id="tracks"></div></section>
+<section id="archive" class="surface hidden" aria-labelledby="archive-title">
+  <div class="archive-toolbar">
+    <h1 id="archive-title">Archive</h1>
+    <div class="archive-filters"><input id="search" type="search" placeholder="Search your archive…" aria-label="Search archive"><select id="filter" aria-label="Filter archive"></select></div>
+    <button class="archive-dj nav" data-view="dj">Personal DJ <span aria-hidden="true">↗</span></button>
+  </div>
+  <div id="archive-viewport" role="region" tabindex="0" aria-label="Artwork gallery" aria-describedby="archive-hint">
+    <div id="archive-list"></div>
+  </div>
+  <p id="archive-hint">Scroll to browse</p>
+  <p id="archive-status" class="sr-only" role="status"></p>
+</section>
+<section id="curation" class="surface hidden" aria-labelledby="curation-heading">
+  <h1 id="curation-heading">Collections</h1>
+  <div class="row"><button id="make-collection" class="pill light">Find a thread</button><button id="show-pending" class="pill">Look later</button></div>
+  <div id="collection-draft" aria-live="polite"></div>
+  <div id="collection-list"></div>
+</section>
+</main>
+<div id="explore-options" aria-label="Explore related stars"></div><dialog id="details" aria-label="Artwork details"></dialog>
+<dialog id="archive-viewer" aria-labelledby="archive-viewer-title">
+  <button id="archive-viewer-close" class="round" type="button" aria-label="Close artwork viewer">×</button>
+  <div id="archive-viewer-image"></div>
+  <div class="archive-viewer-bar">
+    <div class="archive-viewer-caption" aria-live="polite">
+      <h2 id="archive-viewer-title"></h2>
+      <p id="archive-viewer-meta"></p>
+    </div>
+    <div class="archive-viewer-pagination">
+      <button id="archive-prev" class="round" type="button" aria-label="Previous artwork">‹</button>
+      <span id="archive-viewer-count"></span>
+      <button id="archive-next" class="round" type="button" aria-label="Next artwork">›</button>
+    </div>
+    <button id="archive-view-record" class="pill" type="button">Open record</button>
+  </div>
+</dialog>
+<footer id="orbit-controls"><div class="orbit-caption"><span class="orbit-symbol">◎</span><span>Drag to orbit <b>·</b> Scroll to zoom<br><small>Click to open · Hold to explore</small></span></div><div class="row"><div class="zoom-control"><input id="zoom-slider" type="range" min="35" max="270" step="1" value="100" aria-label="Zoom" aria-valuetext="100%"><output id="zoom-value" for="zoom-slider" aria-live="off">100%</output></div><button id="reset" class="pill">Recenter</button><button id="motion" class="round" aria-label="Pause ambient motion" aria-pressed="false">Ⅱ</button></div><span class="footer-note">Discover art. Experience life. Grow.</span></footer>
+<dialog id="add-dialog" aria-labelledby="plant-title">
+  <form id="search-form">
+    <button type="button" class="close" aria-label="Close dialog">×</button>
+    <h2 id="plant-title">Plant a star.</h2>
+    <label>Title or link<input id="work-query" required maxlength="500" placeholder="Try Chungking Express or 重庆森林"></label>
+    <div class="row"><label>Kind<select id="work-kind"></select></label><label>Artist or creator <span class="small">(optional)</span><input id="catalog-creator" maxlength="160"></label></div>
+    <div class="row"><button class="pill light">Search catalog</button><button type="button" id="manual" class="pill">Enter manually</button></div>
+  </form>
+  <div id="search-results" aria-live="polite"></div>
+  <form id="add-form" class="hidden">
+    <div id="add-preview"></div>
+    <div id="manual-fields" class="hidden">
+      <label>Title<input name="title" maxlength="160"></label>
+      <div class="row"><label>Creator<input name="creator" maxlength="160"></label><label>Year<input name="year" maxlength="30"></label></div>
+      <label>Artwork image URL<input name="image" type="url" placeholder="https://…"></label>
+      <label>Source or listening link<input name="url" type="url" placeholder="https://…"></label>
+    </div>
+    <label>Where did you find it?<input name="encounter" maxlength="500" placeholder="A film, radio show, playlist, a friend…"></label>
+    <label>Memory / notes<textarea name="note" rows="3" maxlength="10000"></textarea></label>
+    <label class="check"><input type="checkbox" name="reflection" checked> Use these notes to find themes</label>
+    <label class="check"><input type="checkbox" name="experienced"> I’ve experienced this</label>
+    <button class="pill light">Add to My Universe</button>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div></body></html>
