@@ -84,6 +84,7 @@ let round = null;
 let preview = null;
 let addCandidate = null;
 let curationDrafts = [];
+let detailTransition = null;
 let target = {x:0,y:0,z:0};
 const focus = {x:0,y:0,z:0};
 const camera = {...state.camera};
@@ -195,6 +196,7 @@ function setView(next) {
   save();
 }
 function hidePanel() {
+  releaseCamera();
   if (details.open) details.close();
   details.replaceChildren();
 }
@@ -210,7 +212,7 @@ function closeDetails() {
 details.addEventListener('cancel', event => {
   event.preventDefault();
   if (preview) restorePreview();
-  else { preserveNote(); closeDetails(); save(); }
+  else { preserveNote(); exitWork(); }
 });
 document.querySelectorAll('.nav[data-view]').forEach(button => button.onclick = () => setView(button.dataset.view));
 $('.brand').onclick = event => { event.preventDefault(); setView('universe'); reset(); };
@@ -473,20 +475,111 @@ function show(id) {
   renderExploration();
   const entry = node(id);
   const work = art(id);
-  if (entry && work) renderDetails(work, entry);
+  if (!entry || !work) return;
+  const fly = view === 'universe' && !details.open && projected.some(p => p.n.id === id);
+  renderDetails(work,entry,null,fly);
 }
-function renderDetails(work, entry, candidate) {
+
+// Keep the original particle canvas alive, including its drawing context and clock.
+function releaseCamera() {
+  if (!detailTransition) return;
+  document.body.prepend(canvas);
+  canvas.style.removeProperty('transform');
+  details.classList.remove('camera-active','flying');
+  details.style.removeProperty('--shade');
+  detailTransition = null;
+}
+
+function mountCamera(fly) {
+  const slot = $('#detail-universe');
+  const frame = document.createElement('span');
+  frame.className = 'camera-frame';
+  slot.append(frame);
+  frame.append(canvas);
+  const moving = fly && !reducedMotion.matches;
+  const camera = detailTransition = {
+    slot, frame, fly:moving, progress:moving ? 0 : 1, direction:moving ? 1 : 0,
+    panels:[...details.querySelectorAll('.large-cover,.info-card,.note-card,.edit-image')],
+    caption:slot.nextElementSibling
+  };
+  if (moving) {
+    details.classList.add('camera-active','flying');
+    camera.bounds = slot.getBoundingClientRect();
+  }
+  updateCamera(performance.now(),projected.find(p => p.n.id === selected));
+}
+
+function exitWork() {
+  const c = detailTransition;
+  if (!c?.fly || reducedMotion.matches) {
+    closeDetails();
+    save();
+    return;
+  }
+  if (c.direction < 0) return;
+  if (!c.direction) {
+    details.classList.add('flying');
+    c.bounds = c.slot.getBoundingClientRect();
+  }
+  c.direction = -1;
+  c.last = performance.now();
+  save();
+}
+
+const ramp = (t,start,end) => {
+  const u = Math.max(0,Math.min(1,(t-start)/(end-start)));
+  return u*u*(3-2*u);
+};
+function updateCamera(now,star) {
+  const c = detailTransition;
+  if (!c || !star) return;
+  if (!c.direction) {
+    canvas.style.transform = `translate(${-star.x*1.8}px,${-star.y*1.8}px) scale(1.8)`;
+    return;
+  }
+  const elapsed = Math.max(0,now-(c.last ?? now));
+  c.last = now;
+  c.progress = Math.max(0,Math.min(1,c.progress + elapsed/(c.direction>0 ? 1200 : -950)));
+  const t = c.progress;
+  if (!t && c.direction<0) {
+    closeDetails();
+    return;
+  }
+  const b = c.bounds;
+  const focus = ramp(t,0,.54);
+  const dock = ramp(t,.26,1);
+  const zoom = 1 + 1.06*focus - .26*dock;
+  const x = (width/2-star.x)*focus + b.left*dock + (b.width-width)*dock/2;
+  const y = (height/2-star.y)*focus + b.top*dock + (b.height-height)*dock/2;
+  canvas.style.transform = `translate(${x+star.x*(1-zoom)}px,${y+star.y*(1-zoom)}px) scale(${zoom})`;
+  c.frame.style.clipPath = `inset(${b.top*dock}px ${(width-b.right)*dock}px ${(height-b.bottom)*dock}px ${b.left*dock}px)`;
+  details.style.setProperty('--shade',ramp(t,0,.52));
+  c.panels.forEach(panel => {
+    const start = panel.matches('.note-card') ? .60 : panel.matches('.info-card') ? .46 : .38;
+    const reveal = ramp(t,start,start+.39);
+    panel.style.opacity = reveal;
+    panel.style.translate = '0 '+(1-reveal)*22+'px';
+  });
+  c.caption.style.opacity = ramp(t,.78,1);
+  c.slot.parentElement.style.setProperty('--frame-alpha',c.caption.style.opacity);
+  if (t===1 && c.direction>0) {
+    c.direction = 0;
+    c.frame.style.clipPath = '';
+    details.classList.remove('flying');
+    updateCamera(now,star);
+  }
+}
+window.addEventListener('resize',() => {
+  if (detailTransition?.direction) detailTransition.bounds = detailTransition.slot.getBoundingClientRect();
+});
+
+function renderDetails(work, entry, candidate, fly=false) {
+  releaseCamera();
   if (!work) return;
   const stream = player(work.spotify || work.url);
   const listening = categories.Music.includes(work.type)
     ? link(stream?.url || 'https://open.spotify.com/search/' + encodeURIComponent(work.title + ' ' + work.creator), stream ? 'Open in Spotify' : 'Search on Spotify') : '';
   const reason = candidate?.relation;
-  const neighbors = entry ? state.links.filter(edge => edge.includes(entry.id)).map(edge => art(edge.find(id => id !== entry.id))).filter(Boolean) : [];
-  const points = neighbors.map((neighbor,index) => {
-    const angle = -Math.PI/2 + index * Math.PI * 2 / Math.max(neighbors.length,1);
-    const x = 150+100*Math.cos(angle), y = 100+66*Math.sin(angle);
-    return `<line x1="150" y1="100" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="3" fill="rgb(${color(neighbor.type)})"/>`;
-  }).join('');
   const tags = entry?.personalTags ?? work.tags ?? [];
   const appleUrl = safeUrl(work.appleMusic || work.apple || (/^https:\/\/music\.apple\.com\//.test(work.source || '') ? work.source : ''));
   details.innerHTML = `<div class="detail-spread">
@@ -494,7 +587,7 @@ function renderDetails(work, entry, candidate) {
       ${entry && category(work.type)==='Themes' ? '<label class="edit-image">Edit Image<input id="theme-file" type="file" accept="image/*"></label>' : ''}
       ${cover(work,'large-cover')}
       ${entry && category(work.type)==='Themes' ? `<div id="theme-crop" class="theme-crop-panel" hidden><canvas id="theme-canvas" width="512" height="512" aria-label="Square image preview"></canvas><label>Zoom<input id="theme-zoom" type="range" min="1" max="3" step=".01" value="1"></label><label>Horizontal position<input id="theme-x" type="range" min="0" max="100" value="50"></label><label>Vertical position<input id="theme-y" type="range" min="0" max="100" value="50"></label><div class="row"><button type="button" id="theme-save" class="pill light">Save image</button><button type="button" id="theme-cancel" class="pill">Cancel</button></div></div><p id="theme-status" role="status"></p>` : ''}
-      ${entry ? `<button id="view-universe" class="mini-universe" type="button" aria-label="View ${esc(work.title)} in My Universe"><svg viewBox="0 0 300 200" aria-hidden="true"><g fill="none" stroke="#a9d5c8" stroke-opacity=".6">${points}</g><circle cx="150" cy="100" r="8" fill="rgb(${color(work.type)})"/></svg><span>View in My Universe ↗</span></button>` : ''}
+      ${entry ? `<button id="view-universe" class="mini-universe" type="button" aria-label="View ${esc(work.title)} in My Universe"><span id="detail-universe" aria-hidden="true"></span><span>View in My Universe ↗</span></button>` : ''}
     </div>
     <div class="detail-right">
       <section class="detail-paper info-card">
@@ -522,9 +615,10 @@ function renderDetails(work, entry, candidate) {
   if (!details.open) details.showModal();
   watchCover(details, work);
   details.scrollTop = 0;
+  if (entry) mountCamera(fly);
   details.querySelector('.close').onclick = () => {
     if (candidate) restorePreview();
-    else { preserveNote(); closeDetails(); save(); if (view==='archive') renderArchive(false, work.id); }
+    else { preserveNote(); exitWork(); if (view==='archive') renderArchive(false, work.id); }
   };
   if (stream) $('#listen-embed').onclick = event => {
     const frame = document.createElement('iframe');
@@ -548,6 +642,7 @@ function renderDetails(work, entry, candidate) {
   if (category(work.type) === 'Themes') setupThemeCrop(work,entry);
   $('#view-universe').onclick = () => {
     preserveNote();
+    if (detailTransition?.fly) return exitWork();
     setView('universe');
     const current = node(entry.id);
     if (current) {
@@ -1286,7 +1381,8 @@ function drawStar(p) {
   if (p.x < -90 || p.x > width+90 || p.y < -90 || p.y > height+90) return;
   const highlighted = n.id === hover || n.id === selected;
   const rest = .35;
-  const flare = .12+energy*.64+(highlighted ? .24 : 0);
+  const pulse = n.id === selected && detailTransition ? Math.sin(Math.PI*detailTransition.progress) : 0;
+  const flare = .12+energy*.64+(highlighted ? .24 : 0)+pulse*.36;
   const bloom = .06+energy*.30+(highlighted ? .07 : 0);
   const speed = (1-rest)*(.19+energy*.27);
   const light = .14+.86*p.nearness**1.62;
@@ -1335,9 +1431,9 @@ function draw(ms) {
   requestAnimationFrame(draw);
   const dt = Math.min(50,ms-last || 16);
   last = ms;
-  if (view !== 'universe' || document.hidden) return;
+  if ((view !== 'universe' && !(details.open && node(selected))) || document.hidden) return;
   if (!paused) clock += dt/1000;
-  if (!paused && !planetCategory && !drag && !round && !details.open && !addDialog.open && ms > resumePlanetAt) {
+  if (!paused && !planetCategory && !drag && !round && !details.open && !detailTransition && !addDialog.open && ms > resumePlanetAt) {
     const ease = Math.min(1,(ms-resumePlanetAt)/1000);
     planetAngle = (planetAngle + planetTurnRate*ease*dt/1000) % (Math.PI*2);
   }
@@ -1393,7 +1489,9 @@ function draw(ms) {
     controlBounds = starControls.map(control => control.getBoundingClientRect()).filter(box => box.width && box.height);
     measureControls = false;
   }
-  drawLabels(controlBounds);
+  const labelOpacity = detailTransition ? 1-ramp(detailTransition.progress,.24,.66) : 1;
+  if (labelOpacity) drawLabels(controlBounds,labelOpacity);
+  if (detailTransition) updateCamera(ms,map.get(selected));
 }
 
 function overlapsBox(a,b,gap) {
@@ -1457,7 +1555,7 @@ function updateCoverPreview(star) {
   });
 }
 
-function drawLabels(reserved) {
+function drawLabels(reserved,labelOpacity) {
   const placed = [...reserved];
   const nextSlots = new Map();
   ctx.textAlign = 'center';
@@ -1480,6 +1578,7 @@ function drawLabels(reserved) {
     nextSlots.set(p.n.id,position.slot);
     ctx.fillStyle = p.n.faint ? '#b1c4c6' : p.energy > .5 ? '#edf9f2' : '#c5d3d1';
     ctx.globalAlpha = p.dimmed ? .29 : p.n.faint || p.n.id === hover || p.n.id === selected ? 1 : .53+.47*p.nearness;
+    ctx.globalAlpha *= labelOpacity;
     ctx.fillText(text,position.x,position.y);
   }
   labelSlots = nextSlots;
