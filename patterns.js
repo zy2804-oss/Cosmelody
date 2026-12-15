@@ -3,7 +3,7 @@ const Patterns = (() => {
   const KEY = 'my-universe-patterns-1', LIMIT = 256;
   const impact = Object.freeze({connect:4, favorite:5, save:3, accept:4, later:1, dismiss:-4, explore:.25});
   const word = (v, max = 90) => typeof v === 'string' ? v.trim().slice(0,max) : '';
-  const creator = item => item.kind === 'Person' || item.cat === 'Themes' ? '' :
+  const creator = item => item.kind === 'Person' || item.cat === 'Personal Stars' ? '' :
     word(item.by,120).normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
   // Use a whitelist even when callers pass a complete work or a recommendation.
   function event(action, item, token) {
@@ -18,7 +18,8 @@ const Patterns = (() => {
   let events = [], serial = 0;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (Array.isArray(saved)) events = saved.slice(-LIMIT).map(e => event(e?.action,e,e?.token)).filter(Boolean);
+    if (Array.isArray(saved)) events = saved.slice(-LIMIT)
+      .map(e => event(e?.action,e?.cat === 'Themes' ? {...e,cat:'Personal Stars',kind:'Personal star'} : e,e?.token)).filter(Boolean);
   } catch { /* An unavailable store still permits learning in this tab. */ }
   function persist() {
     try {

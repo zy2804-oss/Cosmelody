@@ -214,4 +214,4 @@ const MEETS = [
 Object.assign(SEED.stars,{woods:[-.12,-.86,.42,''],anti:[.2,-.8,-.5,''],sunset:[-.3,.3,-.86,'']});
 SEED.links.push(['woods','anti','fact','The same singer']);
 FIELDS.Music = ['Lyrics','Music','Producer','Album','Label','Language']; FIELDS.Screen.splice(2,0,'Language');
-const KINDS = {Song:'Music',Album:'Music',Film:'Screen',Series:'Screen',Book:'Books',Person:'People',Game:'Games',Theme:'Themes'};
+const KINDS = {Song:'Music',Album:'Music',Film:'Screen',Series:'Screen',Book:'Books',Person:'People',Game:'Games','Personal star':'Personal Stars'};

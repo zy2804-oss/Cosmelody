@@ -8,11 +8,11 @@ const WORKS = {
   faye:['Faye Wong','Singer and actor','','Person','People',['Cantopop','Mandopop'],'dreamy city',{'Also known as':'王菲, Shirley Wong',Born:'1969, Beijing','Known for':'Singing, acting'},['Spotify','https://open.spotify.com/artist/3df3XLKuqTQ6iOSmi0K3Wp'],'A person’s page gathers what I already keep of theirs.'],
   chung:['Chungking Express','Wong Kar-wai','1994','Film','Screen',['Romance','Drama'],'city dreamy nostalgic',{'Director, writer':'Wong Kar-wai',Cast:'Brigitte Lin, Takeshi Kaneshiro, Tony Leung, Faye Wong',Camera:'Christopher Doyle, Andrew Lau',Score:'Frankie Chan, Roel A. García','Songs in it':'California Dreamin’, Dream Lover',Studio:'Jet Tone','Made in':'Hong Kong'},['Criterion','https://www.criterion.com/films/226-chungking-express'],'Two stories of passing strangers in Hong Kong.'],
   nine:['Another 9 Days','Vegyn, Ethan P. Flynn','','Song','Music',['Electronic'],'dreamy rain energetic',{Album:'The Road To Hell Is Paved With Good Intentions'},['Spotify','https://open.spotify.com/album/6geXPbIGVA3lSoA9CrQGhR'],''],
-  happy:['Happy Melancholy','A feeling I named','','Theme','Themes',['A feeling'],'dreamy nostalgic',{},null,'My phrase for music that holds brightness and melancholy together.'],
+  happy:['Happy Melancholy','A feeling I named','','Personal star','Personal Stars',['A feeling'],'dreamy nostalgic',{},null,'My phrase for music that holds brightness and melancholy together.'],
   grrl:['GRRL’S GRRL','SAILORR','','Song','Music',['R&B'],'happy dreamy',{Album:'From Florida’s Finest'},['Apple Music','https://music.apple.com/us/song/1889635442'],''],
   smoke:['又見炊煙','Faye Wong','1995','Song','Music',['Mandopop'],'nostalgic calm',{Album:'菲靡靡之音'},['Spotify','https://open.spotify.com/album/57NgpkHRpu570AWChaGXZF'],''],
-  beijing:['Beijing','A place I walked through','','Theme','Themes',['A place'],'city',{When:'Late autumn'},null,'Only my own words here. Nothing is looked up.'],
-  dalian:['Dalian','A place I was happy in','','Theme','Themes',['A place'],'city happy',{},null,'Only my own words here. Nothing is looked up.'],
+  beijing:['Beijing','A place I walked through','','Personal star','Personal Stars',['A place'],'city',{When:'Late autumn'},null,'Only my own words here. Nothing is looked up.'],
+  dalian:['Dalian','A place I was happy in','','Personal star','Personal Stars',['A place'],'city happy',{},null,'Only my own words here. Nothing is looked up.'],
   cactus:['CACTUS','LÜCY','','Song','Music',[],'happy nostalgic',{Album:'LÜCY'},['Spotify','https://open.spotify.com/album/1Eq1IRbDhCLWfjbp0pNQ1p'],''],
   under:['Under Pressure','Queen and David Bowie','1981','Song','Music',['Rock'],'cinematic nostalgic',{Album:'Hot Space'},['Spotify','https://open.spotify.com/track/11IzgLRXV7Cgek3tEgGgjw'],'It plays in the last dance of Aftersun.'],
   after:['Aftersun','Charlotte Wells','2022','Film','Screen',['Drama'],'cinematic nostalgic',{'Director, writer':'Charlotte Wells',Cast:'Paul Mescal, Frankie Corio','Songs in it':'Under Pressure'},['A24','https://a24films.com/films/aftersun'],'A daughter looks back at a holiday with her father.'],
@@ -53,7 +53,7 @@ const FIELDS = {
   Books:['Original title','Language','Translator','Publisher','Music in it'],
   People:['Also known as','Born','Known for'],
   Games:['Developer','Publisher','Platforms','Music in it','Hours I spent'],
-  Themes:['When','My words for it']
+  'Personal Stars':['When','My words for it']
 };
 const ASK = {
   Music:['Where does this song take you?','Who were you with when you first heard it?','What was the weather like?','When do you reach for it?'],
@@ -61,9 +61,9 @@ const ASK = {
   Books:['Which line did you keep?','Where were you reading it?','Who would you lend it to?'],
   People:['When did you first meet their work?','What do they make you want to make?','If you could keep only one thing of theirs?'],
   Games:['Which place in it do you go back to?','Who do you play it with?','What do you hear when you think of it?'],
-  Themes:['What does it feel like?','What does it sound like?','When did you last feel it?']
+  'Personal Stars':['What does it feel like?','What does it sound like?','When did you last feel it?']
 };
-const CATS = ['Music','Screen','Books','People','Games','Themes'];
+const CATS = ['Music','Screen','Books','People','Games','Personal Stars'];
 
 /* how works lead to one another: [from, to, one sentence, is it a fact] */
 const RELATED = [

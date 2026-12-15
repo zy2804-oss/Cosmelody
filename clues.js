@@ -1,5 +1,5 @@
-/* Collections: themes the universe finds by itself.
-   A Theme is made by the visitor. A Collection is noticed here, and only becomes a Theme once the visitor confirms it.
+/* Collections: what the universe notices by itself, as a curator.
+   A Personal Star is made by the visitor. A Collection is made here, and stays one: the visitor may rename it, take a star out or add one, or let it go.
    It needs at least five different stars, and each of them has to show its reason: the visitor's own words first, then a fact.
    People and works already have stars of their own, so they never become the subject of a collection. */
 const Clues = (() => {
@@ -11,13 +11,13 @@ const Clues = (() => {
   const SITES = [['On the Dance Floor',/\bdanc\w*|\bsway\w*|跳舞|舞池/i,'dance'],['Rainy Days',/\brain(?:y|ing|s|ed)?\b|\bdrizzle\b|下雨|雨/i],['Late Nights',/\blate[- ]night\b|\bnights?\b|\bmidnight\b|\b[2-4] ?am\b|深夜|夜晚|夜里/i],['Wandering',/\bwander\w*|\bwalk(?:ed|ing|s)?\b|\bstroll\w*|散步|闲逛/i],['Golden Light',/\bgolden\b|\bsunsets?\b|\bsunlight\b|夕阳|日落|阳光/i],['On the Road',/\bdriv(?:e|es|ing)\b|\bhighway\b|\bon the (?:bus|train|road)\b|开车|火车|公路/i],['By the Sea',/\bsea\b|\bocean\b|\bbeach\b|\bwaves\b|海边|大海/i],['Summer',/\bsummers?\b|夏天/i],['Autumn',/\bautumn\b|\bthe fall of\b|秋/i],['Winter',/\bwinter\b|\bsnow\w*|冬天|雪/i],['Spring',/\bspring(?:time)?\b|春天/i],['The Kitchen Table',/\bkitchen\b|\bdinner\b|\bcooking\b|厨房|做饭/i]];
   /* the piece of her own sentence that holds the word, or the part of it that says enough */
   const own = (id,re) => { const note = Store.s.stars[id].note, m = note.match(re); if (m) { const ks = Mind.words(id), k = ks.find(x => m.index >= x.at && m.index < x.at+x.len); let q = (k && /\s|[㐀-鿿]/.test(note.substr(k.at,k.len)) ? note.substr(k.at,k.len) : /[㐀-鿿]/.test(m[0]) ? m[0] : DJ.around(note,m.index)).replace(/^[“"(\s]+|[”"),;:.\s]+$/g,''); return {quote:q}; }
-    const w = Store.work(id); if (w.cat === 'Themes' && !String(w.genre).includes('collection')) { const t = [w.title,w.by].find(x => re.test(x)); if (t) return {quote:t}; } const l = Store.near(id).find(l => l.k === 'mine' && re.test(l.why)); return l ? {quote:l.why} : null; };
+    const w = Store.work(id); if (w.cat === 'Personal Stars' && !String(w.genre).includes('collection')) { const t = [w.title,w.by].find(x => re.test(x)); if (t) return {quote:t}; } const l = Store.near(id).find(l => l.k === 'mine' && re.test(l.why)); return l ? {quote:l.why} : null; };
   const fact = say => say ? {say} : null;
   const field = (w,re) => { for (const k of ['Made in','Born','Setting','When']) { const v = (w.more || {})[k]; if (v && re.test(v)) return k === 'Made in' ? 'Made in ' + v : k === 'Born' ? 'Born in ' + v.replace(/^\d{4},\s*/,'') : v; } return ''; };
   const line = {Place:n => 'The same place runs through ' + n + ' things you kept.',Time:n => cap(n) + ' things you kept belong to the same years.',Mood:n => 'You came back to this feeling in ' + n + ' places.',Scene:n => 'The same scene returns in ' + n + ' things you kept.',Sound:n => cap(n) + ' things you kept share this sound.',Words:n => 'The same words come back in ' + n + ' of your notes.',Experience:n => cap(n) + ' things you kept belong to the same part of your life.'};
 
   function all() {
-    const S = Store.s, made = new Set(S.kept.map(k => k.star)), ids = Store.ids().filter(id => !made.has(id)), out = [], put = (id,type,title,test) => { const why = {}; for (const i of ids) { const e = test(i,Store.work(i)); if (e) why[i] = e; } out.push({id,type,title,why}); };
+    const S = Store.s, old = new Set(S.kept.map(k => k.star)) /* stars an earlier version made out of a collection are not a reason for one */, ids = Store.ids().filter(id => !old.has(id)), out = [], put = (id,type,title,test) => { const why = {}; for (const i of ids) { const e = test(i,Store.work(i)); if (e) why[i] = e; } out.push({id,type,title,why}); };
     PLACES.forEach(p => { const re = new RegExp(p.map(x => /[a-z]/i.test(x) ? '\\b' + x + '\\b' : x).join('|'),'i'); put('place-' + norm(p[0]),'Place',p[0],(i,w) => own(i,re) || fact(field(w,re))); });
     new Set(ids.flatMap(i => [Store.work(i).year,((SCENES[i] || {}).decade || [])[0]]).filter(Boolean).map(y => String(y).slice(0,3)).filter(d => d !== String(new Date().getFullYear()).slice(0,3) /* being recent is not a theme */)).forEach(d => put('time-' + d + '0','Time','The ' + d + '0s',(i,w) => String(w.year).startsWith(d) ? fact('From ' + w.year) : ((SCENES[i] || {}).decade || [''])[0].startsWith(d) ? fact(SCENES[i].decade[1]) : own(i,new RegExp('\\b(?:' + d + '\\d|the ' + d.slice(2) + '0s)','i'))));
     MOODS.forEach(([t,re]) => put('mood-' + norm(t),'Mood',t,i => own(i,re))); SITES.forEach(([t,re,k]) => put('scene-' + norm(t),'Scene',t,i => own(i,re) || fact((SCENES[i] || {})[k])));
@@ -27,14 +27,17 @@ const Clues = (() => {
     (S.found || []).forEach(f => out.push({...f,why:Object.fromEntries(Object.entries(f.why).filter(([i,e]) => ids.includes(i) && (!e.quote || S.stars[i].note.includes(e.quote))))}));
     return out;
   }
-  const taken = title => { const k = norm(title); return Store.ids().some(id => { const w = Store.work(id); return norm(w.title) === k; }) || Object.values(WORKS).some(w => (w.kind === 'Person' || w.cat === 'Screen') && norm(w.title) === k); };
-  /* potential collections: five or more, not yet confirmed or let go, no two saying the same thing */
+  const taken = title => { const k = norm(title); return Store.ids().some(id => { const w = Store.work(id); return norm(w.title) === k && !Store.s.kept.some(x => x.star === id); }) || Object.values(WORKS).some(w => (w.kind === 'Person' || w.cat === 'Screen') && norm(w.title) === k); };
+  /* what the visitor has confirmed about one: {title, drop, add} */
+  const edited = id => { const e = (Store.s.edits || {})[id]; return e && (e.title || (e.drop || []).length || (e.add || []).length) ? e : null; };
+  const apply = (c,e) => { const why = {...c.why}; ((e && e.drop) || []).forEach(i => delete why[i]); ((e && e.add) || []).forEach(i => Store.has(i) && (why[i] = why[i] || {mine:true})); const ids = Object.keys(why); return {...c,title:(e && e.title) || c.title,why,ids,line:c.say || line[c.type](word(ids.length)),found:c}; };
+  /* five or more, not let go, no two saying the same thing. One that was corrected by hand stays, whatever happens to the count */
   function ready() {
-    const S = Store.s, out = []; const list = all().map(c => ({...c,n:Object.keys(c.why).length})).filter(c => c.n >= LEAST && !S.letgo.includes(c.id) && !S.kept.some(k => k.id === c.id) && !taken(c.title)), mine = c => Object.values(c.why).filter(e => e.quote).length;
-    list.sort((a,b) => mine(b)/b.n-mine(a)/a.n || b.n-a.n); for (const c of list) { const same = out.some(o => { const n = Object.keys(c.why).filter(i => o.why[i]).length; return n/Math.min(c.n,o.n) >= .8; }); if (!same) out.push(c); }
-    return out.slice(0,8).map(c => { const e = (S.edits || {})[c.id] || {}, why = {...c.why}; (e.drop || []).forEach(i => delete why[i]); (e.add || []).forEach(i => Store.has(i) && (why[i] = why[i] || {mine:true})); const ids = Object.keys(why); return {...c,title:e.title || c.title,was:c.title,why,ids,line:c.say || line[c.type](word(ids.length))}; });
+    const S = Store.s, out = [], mine = c => Object.values(c.why).filter(e => e.quote).length; const list = all().map(c => ({...c,n:Object.keys(c.why).length,own:!!edited(c.id)})).filter(c => c.n && !S.letgo.includes(c.id) && (c.own || c.n >= LEAST && !taken(c.title)));
+    list.sort((a,b) => b.own-a.own || mine(b)/b.n-mine(a)/a.n || b.n-a.n); for (const c of list) { const same = !c.own && out.some(o => { const n = Object.keys(c.why).filter(i => o.why[i]).length; return n/Math.min(c.n,o.n) >= .8; }); if (!same) out.push(c); }
+    return out.slice(0,8).map(c => apply(c,edited(c.id))).filter(c => c.ids.length > 1);
   }
   const because = e => !e ? '' : e.quote ? 'You wrote “' + e.quote + '”' : e.mine ? 'Added by me' : e.say;
-  const edit = (id,change) => { const all = Store.s.edits = Store.s.edits || {}, e = all[id] = all[id] || {drop:[],add:[]}; change(e); Store.save(); };
-  return {ready,because,edit,LEAST,taken};
+  const edit = (id,e) => { const all = Store.s.edits = Store.s.edits || {}; if (e.title || e.drop.length || e.add.length) all[id] = {title:e.title,drop:[...e.drop],add:[...e.add]}; else delete all[id]; Store.save(); };
+  return {ready,because,edit,edited,apply,LEAST,taken};
 })();

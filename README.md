@@ -48,27 +48,36 @@ Open [Screen](http://127.0.0.1:8793/#cat-screen) and select Chungking Express. H
 
 The map and visual settings live in `sky.js`. Navigation, category controls and selection live in `script.js`.
 
-## Themes and Collections
+## Personal Stars and Collections
 
-A Collection is a Theme that the system finds. What differs is who makes it.
+What differs is who makes it. Neither turns into the other.
 
-| | Themes | Collections |
+| | Personal Stars | Collections |
 | --- | --- | --- |
 | Made by | The user | The system, as a curator |
-| How | Added by hand | A shared clue is found |
-| Needs | Nothing | At least five different stars that share the clue |
-| The user's part | Creator | Confirms and edits |
-| Ends as | A Theme star | A Theme star, once confirmed |
+| What it is | A star on the map, and one of the six categories | A group of stars, on the Collections page. Not a star |
+| How | Add New Star, then **Make a personal star** | A shared clue is found |
+| Needs | Only a name | At least five different stars that share the clue |
+| The user's part | Writes it, like a journal entry | Renames it, removes or adds a star, or lets it go |
+| Confirm means | Place it in my sky | Save my changes |
+
+**A personal star** is a place, a feeling, a time or a person from the user's own life. Nothing is looked up for it. It opens, links and explores like any other star. It is never sent to the OpenAI API: its suggestions come from the visitor's own notes and the facts in the app.
+
+![Making a personal star](docs/personal-star.jpg)
+
+**A collection**
 
 1. The user keeps works and writes notes.
 2. The system looks for a clue that returns: a place, a time, a mood, a scene, a sound, or a part of the user's own life.
-3. When at least five different stars share it, a potential collection appears. Each star shows why it belongs: the user's own words, or a fact.
-4. The user looks inside, renames it, removes or adds stars, and confirms it or lets it go.
-5. It becomes a Theme star, linked to every work in it.
+3. When at least five different stars share it, a collection appears. Each star shows why it belongs: the user's own words, or a fact.
+4. The user can rename it, and remove or add stars. These are only tried out until **Confirm changes** is pressed. Leaving without it offers to save them.
+5. A collection that was corrected by hand stays, even when fewer than five stars are left in it. One that was let go does not come back.
 
-![A potential collection](docs/collection.jpg)
+![A collection](docs/collection.jpg)
 
 People and works already have stars of their own, so they are never the subject of a collection. Five is the threshold because it keeps out coincidence, and because it makes the moment a surprise that only comes with time.
+
+In the code, the category is `'Personal Stars'`, the kind is `'Personal star'`, and the address is `#cat-personal-stars`. Stars saved under the earlier name `'Themes'` are renamed when the page opens (`store.js`). Confirmed changes to a collection are kept in `edits` as `{title, drop, add}`.
 
 ## Files
 

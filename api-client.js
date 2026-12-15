@@ -14,7 +14,7 @@ const Discovery = (() => {
   const identity = w => ({title:w.title, by:w.by || '', year:String(w.year || ''), kind:w.kind});
   const catalog = new Map(Object.values(WORKS).map(w => [w.id, identity(w)]));
   const same = (a,b) => a && b && ['kind','title','by','year'].every(k => a[k] === b[k]);
-  const supported = w => w && Object.hasOwn(KINDS,w.kind) && w.kind !== 'Theme' &&
+  const supported = w => w && Object.hasOwn(KINDS,w.kind) && w.kind !== 'Personal star' &&
     !w.own && w.at !== 'hand' && w.cat === KINDS[w.kind];
   // Capture search results before the Add form allows private edits. Unprovenanced
   // custom stars from older journals remain usable locally.
@@ -42,7 +42,7 @@ const Discovery = (() => {
       confidence:item.confidence, classification:item.classification, verified:false, evidence:[]};
     if (!explore) return ['title','by','kind','category','year'].some(k => k in item) ? null : out;
     if (!text(item.title,160) || typeof item.by !== 'string' || item.by.length > 180 ||
-        !Object.hasOwn(KINDS,item.kind) || item.kind === 'Theme' || KINDS[item.kind] !== item.category ||
+        !Object.hasOwn(KINDS,item.kind) || item.kind === 'Personal star' || KINDS[item.kind] !== item.category ||
         !/^(?:\d{4})?$/.test(String(item.year ?? ''))) return null;
     return {...out,title:item.title.trim(),by:item.by.trim(),year:String(item.year ?? ''),kind:item.kind,cat:item.category};
   }

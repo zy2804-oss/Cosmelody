@@ -14,7 +14,7 @@ const Covers = (() => {
   /* a picture that will not load is swapped for the drawn one, everywhere it shows */
   let missed = 0, shown = 0; const miss = src => { if (src && /^https?:/.test(src)) { bad.add(src); missed++; } }, bar = {has:src => bad.has(src) || (missed > 2 && !shown && /^https?:/.test(src))};
   document.addEventListener('load',e => { if (e.target.tagName === 'IMG' && /^https?:/.test(e.target.getAttribute('src') || '')) shown++; },true);
-  document.addEventListener('error',e => { const i = e.target; if (i.tagName !== 'IMG' || !/^https?:/.test(i.getAttribute('src') || '')) return; miss(i.getAttribute('src')); const id = i.dataset.cover, w = id && (known.get(id) || Store.work(id)); if (w && w.cat !== 'Themes') i.src = draw(w); },true); const known = new Map();
+  document.addEventListener('error',e => { const i = e.target; if (i.tagName !== 'IMG' || !/^https?:/.test(i.getAttribute('src') || '')) return; miss(i.getAttribute('src')); const id = i.dataset.cover, w = id && (known.get(id) || Store.work(id)); if (w && w.cat !== 'Personal Stars') i.src = draw(w); },true); const known = new Map();
   return {draw,bad:bar,miss,known};
 })();
 
@@ -30,6 +30,7 @@ const Store = (() => {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { can = false; }
   if (!S || !S.stars) S = seed();
   /* someone who used the first demo keeps everything, and gets the three new stars */
+  Object.values(S.custom || {}).forEach(w => { if (w.cat === 'Themes') { w.cat = 'Personal Stars'; w.kind = 'Personal star'; } });
   if (!S.v) { const n = seed(); S.v = 2; for (const id of ['anti','woods','sunset']) if (!S.stars[id]) { S.stars[id] = n.stars[id]; S.stars[id].at = Date.now(); } if (!S.links.some(l => l[0] === 'woods' && l[1] === 'anti')) S.links.push(['woods','anti','fact','The same singer']); }
   for (const id in S.more || {}) if (WORKS[id]) WORKS[id].more = {...WORKS[id].more,...S.more[id]};
   let timer;
@@ -42,7 +43,7 @@ const Store = (() => {
     work: id => S.custom[id] || WORKS[id],
     has: id => !!S.stars[id],
     /* her photo, then the real cover, then one drawn from the title */
-    cover(id) { const w = api.work(id); if (!w) return ''; return (S.stars[id] && S.stars[id].photo) || (w.img && !Covers.bad.has(w.img) ? w.img : '') || (w.cat === 'Themes' ? '' : Covers.draw(w)); },
+    cover(id) { const w = api.work(id); if (!w) return ''; return (S.stars[id] && S.stars[id].photo) || (w.img && !Covers.bad.has(w.img) ? w.img : '') || (w.cat === 'Personal Stars' ? '' : Covers.draw(w)); },
     hold(id) { const w = WORKS[id]; if (w && w.made) S.custom[id] = w; },
     by(id) { const w = api.work(id); return [w.by,w.year].filter(Boolean).join(', '); },
     ids: () => Object.keys(S.stars).sort((a,b) => S.stars[b].at - S.stars[a].at),
@@ -121,13 +122,13 @@ const Find = {
     const by = (w.by || '').toLowerCase();
     for (const id of Store.ids()) {
       const v = Store.work(id), note = Store.s.stars[id].note;
-      if (w.cat !== 'Themes' && by.length > 3 && v.by && v.by.toLowerCase().includes(by) && v.cat !== 'Themes' && !/^(singer|novelist|film director)/.test(by)) put(id,'Also ' + w.by,'fact');
+      if (w.cat !== 'Personal Stars' && by.length > 3 && v.by && v.by.toLowerCase().includes(by) && v.cat !== 'Personal Stars' && !/^(singer|novelist|film director)/.test(by)) put(id,'Also ' + w.by,'fact');
       if (by && v.kind === 'Person' && by.includes(v.title.toLowerCase())) put(id,'Made by ' + v.title,'fact');
       if (w.kind === 'Person' && v.by && v.by.toLowerCase().includes(w.title.toLowerCase())) put(id,'Made by ' + w.title,'fact');
       if (w.title.length > 3 && note.toLowerCase().includes(w.title.toLowerCase())) put(id,'I wrote about it in this note','mine');
     }
-    if (w.cat === 'Themes') {
-      const words = w.title.toLowerCase().split(/[^\p{L}]+/u).filter(x => x.length > 3 || /[㐀-鿿]/.test(x));
+    if (w.cat === 'Personal Stars') {
+      const words = w.title.toLowerCase().split(/[^\p{L}]+/u).filter(x => (x.length > 3 || /[㐀-鿿]/.test(x)) && !/^(first|last|this|that|these|those|with|from|when|where|what|which|someone|something|somewhere|about|after|before|into|over|your|mine|their|some|every|days?|years?|time|place|person|feeling)$/.test(x));
       for (const id of Store.ids()) for (const x of words) { const m = Store.s.stars[id].note.match(new RegExp('(?:\\S+\\s+)?\\S*' + x + '\\S*(?:\\s+\\S+)?','iu')); if (m) { put(id,'I wrote “' + m[0].replace(/^[^\p{L}]+|[^\p{L}]+$/gu,'').toLowerCase() + '”','mine'); break; } }
     }
     return out.slice(0,6);
@@ -174,7 +175,7 @@ const Search = (() => {
       /* a match starts where a word starts, so "la la" is La La Land and not El Alamein */
       const han = /[㐀-鿿぀-ヿ가-힣]/.test(t), at = (n,raw) => { if (!n.includes(t)) return false; if (han) return true; const l = raw.split(/[^\p{L}\p{N}’']+/u).map(Mind.norm).filter(Boolean); return l.some((x,i) => l.slice(i).join('').startsWith(t)); };
       const score = (n,aka,by,rest,raw) => n === t ? 0 : aka.some(x => x === t) ? .5 : n.startsWith(t) ? 1 : at(n,raw[0]) || aka.some(x => x.includes(t)) ? 2 : at(by,raw[1]) ? 3 : at(rest,raw[2]) ? 4 : near(n,t) ? 5 : 9;
-      const l = Object.values({...WORKS,...Store.s.custom}).filter(w => w.cat !== 'Themes' && !w.made && !Store.has(w.id)).map(w => ({w,n:score(Mind.norm(w.title),(w.aka || '').split(/\s*,\s*/).flatMap(x => [Mind.norm(x),...x.split(' ').map(Mind.norm)]).filter(Boolean),Mind.norm(w.by + Object.values(w.more || {}).join(' ')),Mind.norm([w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')),[w.title,w.by + ' ' + Object.values(w.more || {}).join(' '),[w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')])}));
+      const l = Object.values({...WORKS,...Store.s.custom}).filter(w => w.cat !== 'Personal Stars' && !w.made && !Store.has(w.id)).map(w => ({w,n:score(Mind.norm(w.title),(w.aka || '').split(/\s*,\s*/).flatMap(x => [Mind.norm(x),...x.split(' ').map(Mind.norm)]).filter(Boolean),Mind.norm(w.by + Object.values(w.more || {}).join(' ')),Mind.norm([w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')),[w.title,w.by + ' ' + Object.values(w.more || {}).join(' '),[w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')])}));
       const known = new Set(Object.values(WORKS).filter(w => w.kind === 'Film').map(w => Mind.norm(w.title) + w.year));
       for (const f of Films.list) { if (known.has(f.n + f.y)) continue; const n = score(f.n,[],f.c,f.g,[f.t,f.d + ' ' + f.k,'film screen ' + f.gs]); if (n < 9) l.push({f,n:n+.2}); }
       return l.filter(x => x.n < 9 && (!who || Mind.norm(x.w ? x.w.by + x.w.title : x.f.c).includes(who))).sort((a,b) => a.n-b.n || (b.f ? +b.f.y : 2100)-(a.f ? +a.f.y : 2100)).filter((x,i,a) => !x.f || a.slice(0,i).filter(y => y.f).length < 40).slice(0,60).map(x => x.w || Films.work(x.f));
@@ -202,5 +203,5 @@ const Films = (() => {
   return api;
 })();
 /* covers for things on the shelf that came without one, from Wikipedia or Apple, where the page may ask */
-const Pics = (() => { const tried = new Set(); return {async find(w) { if (!w || Net.shut || (w.img && !Covers.bad.has(w.img)) || w.cat === 'Themes' || tried.has(w.id)) return false; tried.add(w.id); try { const u = w.cat === 'Music' ? null : await Search.poster(w), a = w.cat === 'Music' ? await Search.art(w) : null, src = u || a; if (!src) return false; w.img = src; if (Store.s.custom[w.id]) Store.save(); else { (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); } return true; } catch { return false; } },async warm() { for (const id of Store.ids()) if (!Net.shut && Store.work(id).cat !== 'Themes' && !Store.work(id).img) { await this.find(Store.work(id)); await new Promise(r => setTimeout(r,700)); } }}; })();
+const Pics = (() => { const tried = new Set(); return {async find(w) { if (!w || Net.shut || (w.img && !Covers.bad.has(w.img)) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id); try { const u = w.cat === 'Music' ? null : await Search.poster(w), a = w.cat === 'Music' ? await Search.art(w) : null, src = u || a; if (!src) return false; w.img = src; if (Store.s.custom[w.id]) Store.save(); else { (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); } return true; } catch { return false; } },async warm() { for (const id of Store.ids()) if (!Net.shut && Store.work(id).cat !== 'Personal Stars' && !Store.work(id).img) { await this.find(Store.work(id)); await new Promise(r => setTimeout(r,700)); } }}; })();
 for (const id in Store.s.imgs || {}) if (WORKS[id] && !WORKS[id].img) WORKS[id].img = Store.s.imgs[id];

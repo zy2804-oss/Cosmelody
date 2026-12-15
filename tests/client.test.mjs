@@ -106,3 +106,24 @@ test('Connect deduplicates both explanations and perspectives',()=>{
   assert.equal(choices.length,3);
   assert.equal(choices[2].relationshipType,'memory');
 });
+test('a personal star never leaves the browser, whether it came with the demo or was made by hand', async () => {
+  const calls = [];
+  const {Discovery:d,Store:s} = app(async (url,opts) => { calls.push(opts.body); return Response.json({items:[idea]}); });
+  s.add({id:'own1',title:'My grandmother',by:'A person I named',year:'',kind:'Personal star',cat:'Personal Stars',genre:['A person'],tags:[],more:{},at:'hand'},[],{});
+  for (const id of ['beijing','happy','dalian','own1']) {
+    assert.equal(d.ref(s.work(id)),null);
+    await d.explore(id);
+    await d.connections(id,'anti');
+  }
+  assert.equal(calls.length,0);
+});
+test('stars saved as Themes open as Personal Stars, and none is lost', () => {
+  const was = JSON.parse(JSON.stringify(app(null).Store.s));
+  was.custom.old1 = {id:'old1',title:'Old feeling',by:'A feeling I named',year:'',kind:'Theme',cat:'Themes',genre:['A feeling'],tags:[],more:{}};
+  was.stars.old1 = {...was.stars.happy,note:'kept'};
+  const count = Object.keys(was.stars).length, {Store:s} = app(null,was);
+  assert.equal(s.work('old1').cat,'Personal Stars');
+  assert.equal(s.work('old1').kind,'Personal star');
+  assert.equal(s.s.stars.old1.note,'kept');
+  assert.equal(s.ids().length,count);
+});
