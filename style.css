@@ -247,3 +247,38 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 .kinds button:hover{border-color:var(--t);background:rgba(233,238,236,.08)}
 .way .soft,.why .soft{color:var(--glow)}
 .facts label.m{display:flex;flex-direction:column;gap:2px;min-width:0}.facts label .ed{color:var(--t)}
+
+/* Star journal, connections */
+.connections { margin-top:28px; border-top:1px solid var(--line) }
+.connection-head,.connection-search,.connection-title { display:flex; align-items:center; gap:16px }
+.connection-head { justify-content:space-between; min-height:54px }
+.connection-head button { min-height:44px }
+.connection-head [data-list]::after { content:'＋'; color:var(--m); margin-left:9px }
+.connection-head [aria-expanded=true]::after { content:'−' }
+.connection-head [data-connect] { color:var(--glow) }
+.connections + .note { margin-top:30px }
+.connection-title { min-width:0; flex:1; text-align:left; overflow-wrap:anywhere }
+.connection-title .cover,.connection-title i { flex:none; width:42px; height:42px; object-fit:cover; border-radius:3px }
+.connection-title i { border:1px solid var(--rule) }
+.connection-title strong { display:block; font-size:19px; letter-spacing:-.035em; font-weight:400 }
+.connection-title small { display:block; font-size:14px; color:var(--m) }
+.connection-title > :last-child:not(:nth-child(2)) { margin-left:auto; flex:none }
+.connection-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 12px; border-top:1px solid var(--line); padding:15px 0 }
+.connection-item p { grid-column:1/-1; padding-left:58px; overflow-wrap:anywhere; white-space:pre-wrap }
+.connection-results { max-height:min(34vh,320px); overflow:auto; scrollbar-width:thin }
+.connection-results button { width:100%; padding:10px 4px; border-bottom:1px solid var(--line) }
+.connection-results button:hover strong,.connection-item a:hover strong { color:var(--glow) }
+.connection-form { display:grid; gap:17px; padding:10px 0 20px }
+.connection-form fieldset { padding:0; border:0; margin:0; min-width:0 }
+.connection-form label { display:inline-block; margin-right:16px }
+.connection-form input { margin:12px 3px 0 0; accent-color:var(--glow) }
+.connection-form > label { margin:0 }
+.connection-form textarea { display:block; background:transparent; border:1px solid var(--rule); border-radius:5px; padding:12px; margin-top:8px; width:100%; resize:vertical }
+.connection-form textarea:focus,.connection-search input:focus { border-color:var(--glow) }
+.connection-form [data-remove] { margin-left:auto }
+.connection-form .row { gap:4px 19px }
+@media(max-width:600px) {
+  .connection-form [data-remove] { margin-left:0 }
+  .connection-results .m { max-width:82px; text-align:right }
+  .connection-head { gap:6px }
+}

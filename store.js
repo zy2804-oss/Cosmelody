@@ -47,6 +47,28 @@ const Store = (() => {
     by(id) { const w = api.work(id); return [w.by,w.year].filter(Boolean).join(', '); },
     ids: () => Object.keys(S.stars).sort((a,b) => S.stars[b].at - S.stars[a].at),
     near: id => S.links.filter(l => l[0] === id || l[1] === id).map(l => ({id:l[0] === id ? l[1] : l[0],k:l[2],why:l[3]})),
+    // Keep one undirected edge per pair and retain its orientation for Sky.sync.
+    changeLink(from, to, next) {
+      if (from === to || !api.has(from) || !api.has(to)) return false;
+      const index = S.links.findIndex(([a,b]) =>
+        (a === from && b === to) || (a === to && b === from));
+      const old = S.links[index];
+      const links = S.links.slice();
+      if (next) {
+        if (!['mine','fact','guess'].includes(next.k)) return false;
+        const endpoints = old ? old.slice(0,2) : [from,to];
+        links[index < 0 ? links.length : index] = [...endpoints,next.k,(next.why ?? '').trim()];
+      } else {
+        if (!old) return false;
+        links.splice(index,1);
+      }
+      const previous = S.links;
+      S.links = links;
+      if (write()) return true;
+      S.links = previous;
+      api.save();
+      return false;
+    },
     /* a new star settles near what it is linked to, and never on top of another */
     spot(links) {
       let p = [0,0,0]; links.forEach(([id]) => S.stars[id] && S.stars[id].p.forEach((v,i) => p[i] += v)); if (!links.length) p = [.25,-.8,.4];

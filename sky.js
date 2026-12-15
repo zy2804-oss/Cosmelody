@@ -296,7 +296,7 @@ const Sky = (() => {
     for (const q of paths) for (const p of q) if (p[2] < .25) soft.push([p[0]-2,p[1]-2,p[0]+2,p[1]+2]);
     const wide = S.place === 'star' && !narrow() ? W*.47 : W, text = (str,x,y,o,col) => { c.globalAlpha = o; c.fillStyle = col; c.fillText(str,x,y); };
     for (const s of [...seen].sort((a,b) => b.priority-a.priority||b.n*2+(DEG[b.id] || 0)*.2-a.n*2-(DEG[a.id] || 0)*.2)) {
-      const hov = s.id === S.hover, link = f && S.lock && S.place === 'star' ? links.find(l => !l.gone && ((l.a === f && l.b === s.id) || (l.b === f && l.a === s.id))) : null, why = link && !S.placed ? (link.k === 'guess' ? 'Suggested' : link.why.length > 30 ? (link.k === 'mine' ? 'My memory' : 'Fact') : link.why) : '';
+      const hov = s.id === S.hover, link = f && S.lock && S.place === 'star' ? links.find(l => !l.gone && ((l.a === f && l.b === s.id) || (l.b === f && l.a === s.id))) : null, why = link && !S.placed ? (link.k === 'guess' ? 'Suggested' : (!link.why || link.why.length > 30) ? (link.k === 'mine' ? 'My memory' : 'Fact') : link.why) : '';
       if (s.id === f && !S.placed) continue; let o = hov ? 1 : f ? (s.id === f || kin.has(s.id) || S.through.has(s.id) ? (S.place === 'explore' && !S.through.has(s.id) ? .55 : 1) : 0) : hot ? (hot.has(s.id) ? 1 : 0) : S.cat ? (s.cat === S.cat ? .78+.22*s.n : focusStyle.label) : Math.max(0,Math.min(.72,(s.n-.5)*2.6)); if (s.highlighted) o = 1;
       o = fade(nodes.get(s.id),'labelOpacity',o) * Math.min(1,s.ap);
       if (o < .04) continue;

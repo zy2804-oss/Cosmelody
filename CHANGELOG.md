@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed and why.
 
+## Manual connections
+
+- Open a star and choose **Connect a star** to link another saved item. Choose **My memory** or **Fact**. You can save immediately and add a reason later.
+- Expand **Connections** on either star to edit or remove the link. Use **Undo** to revert the last change.
+
 ## Version 2, 15 December 2026
 
 ### One repository
