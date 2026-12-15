@@ -283,11 +283,6 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
   .connection-head { gap:6px }
 }
 
-/* make a personal star: four things it can be */
-.own{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:30px;flex:none;border-top:1px solid var(--rule)}
-.own button{display:flex;flex-direction:column;gap:2px;padding:16px 16px 16px 0;text-align:left;border-bottom:1px solid var(--rule);color:var(--m);transition:color .25s}
-.own b{font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.04em;width:max-content;background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .45s var(--out)}
-.own button:hover{color:var(--t)}.own [aria-pressed=true]{color:var(--t)}.own [aria-pressed=true] b{background-size:100% 1px}
 .pill:disabled{background:rgba(233,238,236,.14);color:var(--m);cursor:default}
 /* while a collection has changes that are not confirmed, its buttons stay in view */
 .acts.dirty{position:sticky;bottom:0;z-index:2;margin:0 -32px;padding:56px 32px 24px;background:linear-gradient(transparent,rgba(5,11,12,.94) 45%)}

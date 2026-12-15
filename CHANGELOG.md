@@ -4,8 +4,8 @@ Newest first. Each entry says what changed and why.
 
 ## Personal Stars, 15 December 2026
 
-- **Themes are now Personal Stars.** "Theme" was read as a way to add new categories. A personal star is the user's own: a place, a feeling, a time or a person in their life. It stays one of the six categories. Stars saved as Themes are kept and renamed.
-- **Add New Star has two ways in**: Find a work or a person, and Make a personal star. Before, a personal star could only be reached by searching for something that was not there. The Personal Stars page leads there too.
+- **Themes are now Personal Stars.** "Theme" was read as a way to add new categories. A personal star is anything from the user's own life. It has no types: one name is enough. It stays one of the six categories. Stars saved as Themes are kept and renamed.
+- **Add New Star has two ways in**: Find New Star, for works and people, and Make a personal star. Before, a personal star could only be reached by searching for something that was not there. The Personal Stars page leads there too.
 - **A collection stays a collection.** "Confirm as a Theme" is gone, and no star is made from it. **Confirm changes** now saves a new name and the stars removed or added. Until then nothing is saved: Undo changes brings back the last version, and leaving offers to save.
 - The Collections page has one list, "Found for you", in place of Potential and Confirmed. Stars made from a collection earlier stay on the map as personal stars, and the collection itself is back on this page.
 

@@ -56,12 +56,12 @@ What differs is who makes it. Neither turns into the other.
 | --- | --- | --- |
 | Made by | The user | The system, as a curator |
 | What it is | A star on the map, and one of the six categories | A group of stars, on the Collections page. Not a star |
-| How | Add New Star, then **Make a personal star** | A shared clue is found |
+| How | Add New Star, then **Make a personal star** (the other choice there is **Find New Star**, for works and people) | A shared clue is found |
 | Needs | Only a name | At least five different stars that share the clue |
 | The user's part | Writes it, like a journal entry | Renames it, removes or adds a star, or lets it go |
 | Confirm means | Place it in my sky | Save my changes |
 
-**A personal star** is a place, a feeling, a time or a person from the user's own life. Nothing is looked up for it. It opens, links and explores like any other star. It is never sent to the OpenAI API: its suggestions come from the visitor's own notes and the facts in the app.
+**A personal star** is anything from the user's own life, such as a place or a feeling. It has no types to choose from. Nothing is looked up for it. It opens, links and explores like any other star. It is never sent to the OpenAI API: its suggestions come from the visitor's own notes and the facts in the app.
 
 ![Making a personal star](docs/personal-star.jpg)
 
