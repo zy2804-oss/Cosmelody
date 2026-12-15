@@ -1,0 +1,76 @@
+# How my universe changed
+
+Newest first. Each entry says what changed and why.
+
+## Version 2, 15 December 2026
+
+### One repository
+
+- The code and the live site now share one repository, so every push to `main` updates the site. Before, the site was a separate copy that had to be updated by hand.
+- Category pages keep the whole map in view. Choosing a star shows its connections, including stars from other categories.
+
+### Collections, defined
+
+- **A Collection is now a Theme that the system finds**, and the rules are written down in the README. It used to be any thread shared by three stars.
+- It needs **five different stars**, up from three. Nothing is shown before that, so it stays a surprise. The "Forming" rows are gone.
+- **No collection is named after a person** or a work. They have stars of their own. When three works lead to the same person, the site still asks "Who is it?", and the answer opens that person's star.
+- Every star in a collection shows why it is there. The collection can be renamed, and stars removed or added, before it is confirmed.
+- Confirming it makes a Theme star and links it to every work inside.
+- New examples in the demo: Happiness (six stars) and On the Dance Floor (five). The 1990s has four, so one more work from those years brings it out.
+
+### The home page, redrawn
+
+The last home page looked like a property map: white pins with labels, routes over a globe, two large totals, and a bar of controls.
+
+- **The lines answer the pointer again.** The first version had curves that bent away from the cursor; they were lost in the rebuild. They are back, and now give way slightly, like strings. Only the nearest line and the nearest star answer, so the sky stays calm. Touching one shows why the two works are linked, so the legend is gone.
+- **Pins became nebulae.** Each star has its own shape, takes its colour from its cover, and grows as more is written about it.
+- **A memory looks different from a fact.** A fact is one thin line. A memory is one brighter line with a light moving along it.
+- The dust now gathers round the stars and along the links, instead of filling a globe. Lines pass through the sphere instead of over its surface.
+- The two large totals are small again, names are quieter, the zoom bar is gone (scroll to zoom), and Recenter shows only after the sky has been moved.
+- On a star page, linked stars step out from behind the cover, so every connection can be read.
+
+### The DJ and adding a star
+
+- **The DJ cat leads back.** While a song plays, pressing the cat returns to an empty "What's your mood?". The hint "Back to a new mood" shows when a song starts, then on hover, and stays visible on touch screens. Before, there was no clear way to start again, and the text beside the cat blocked part of it from being pressed.
+- A new mood no longer brings back the song that just played.
+- **"Add a star" is now "Add New Star"**, with the same settling letters as the main menu. The letters also settle when the button turns into "Close".
+- The DJ page fits shorter laptop screens.
+
+### Finding and adding works
+
+- Typing a word now brings up many matches, sorted by category. Before, nothing appeared unless the title was already known.
+- A work can be added by hand as a song, album, film, series, book, person, game or theme. Before, a film that was not found could only become a theme.
+- Covers and posters are looked up, so nobody has to find a picture.
+- Songs have a **Language** field and a first release year.
+
+### Reasons for every suggestion
+
+- Suggestions come from the visitor's own notes and from facts about the work: lyricist, producer, original song, group member.
+- Each one says why. Suggestions without a reason were removed.
+- When three kept works lead to the same person, the site asks "Who is it?". The example is Taylor Swift's songs and Jack Antonoff.
+- "Next three" is now **Refresh**. Keywords can be refreshed too.
+- New examples: Anti-Hero, Out of the Woods, and BIGBANG's Sunset Glow, which leads to Taeyang's Eyes, Nose, Lips.
+
+### A new look
+
+- **Home** is meant to feel vast, quiet, mysterious and simple. An earlier draft with a green background and green categories was dizzying, so the sky is now mostly dark, with the aurora at the edges.
+- The network of connections stayed the centre of the home page, on a sphere that can be turned.
+- One typeface everywhere.
+- **Star page** puts the note first, large and without a box, so it invites writing.
+- "Look later" is now "Later". The idea of "steps" between stars was dropped.
+- **Archive** shows every cover as a square and reacts to scrolling speed.
+- **Personal DJ** has its own page, with the cat, one song at a time, and the reason beside it.
+- Covers travel from page to page, so moving around feels like one place.
+
+### Files
+
+- `index.html`, `style.css`, `script.js`, `data.js` and `artwork/` keep their places and were rewritten where needed.
+- The existing pictures are reused. Two covers have a new square crop.
+- New: `library.js`, `films.js`, `store.js`, `mind.js`, `sky.js`, `motion.js`, `cat.js`, `artwork/sky/`, `docs/`.
+- The first version moved to `v1/` unchanged apart from its picture paths. Stars saved there stay there; they are not carried into version 2.
+
+## Version 1, 14 December 2026
+
+![First version](docs/first-version.jpg)
+
+The first public version: a rotating sphere of artwork stars, Collections, Archive, and continuous transitions from a star to its page. [Open it](https://zy2804-oss.github.io/My-Universe/v1/).

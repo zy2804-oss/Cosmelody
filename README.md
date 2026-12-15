@@ -1,5 +1,9 @@
 # My Universe
 
+**Live site:** https://zy2804-oss.github.io/My-Universe/
+
+![Home](docs/home.jpg)
+
 Explore music, films, books, people, games and personal memories on a star map.
 
 ## Run locally
@@ -12,11 +16,63 @@ Open [Screen](http://127.0.0.1:8000/#cat-screen) and select Chungking Express. H
 
 The map and visual settings live in `sky.js`. Navigation, category controls and selection live in `script.js`.
 
+## Themes and Collections
+
+A Collection is a Theme that the system finds. What differs is who makes it.
+
+| | Themes | Collections |
+| --- | --- | --- |
+| Made by | The user | The system, as a curator |
+| How | Added by hand | A shared clue is found |
+| Needs | Nothing | At least five different stars that share the clue |
+| The user's part | Creator | Confirms and edits |
+| Ends as | A Theme star | A Theme star, once confirmed |
+
+1. The user keeps works and writes notes.
+2. The system looks for a clue that returns: a place, a time, a mood, a scene, a sound, or a part of the user's own life.
+3. When at least five different stars share it, a potential collection appears. Each star shows why it belongs: the user's own words, or a fact.
+4. The user looks inside, renames it, removes or adds stars, and confirms it or lets it go.
+5. It becomes a Theme star, linked to every work in it.
+
+![A potential collection](docs/collection.jpg)
+
+People and works already have stars of their own, so they are never the subject of a collection. Five is the threshold because it keeps out coincidence, and because it makes the moment a surprise that only comes with time.
+
+## Files
+
+```
+index.html            the page
+style.css             how it looks
+script.js             the pages and what happens on them
+data.js               the first works, how they relate, and the wording
+artwork/              pictures
+  catalog.js          which picture each first work uses, and where it came from
+  dj-cat.webp         the DJ
+  sky/                the backgrounds
+library.js            a wider shelf of works, and the facts that connect them
+films.js              13,026 films with posters, loaded only when someone searches
+store.js              what a visitor keeps (in their own browser), covers, online search
+mind.js               reads notes, finds the people behind works, gives each suggestion its reason
+clues.js              finds collections
+sky.js                the sphere and its camera
+motion.js             covers that travel between pages, text, menu letters
+cat.js                the DJ cat's movement
+docs/                 screenshots for this file
+v1/                   the first version
+verify_artwork.py     checks that the pictures are there
+```
+
+`index.html`, `style.css`, `script.js`, `data.js` and `artwork/` are where they were in the first version.
+
 ## Saved journals and publishing
 
 The current version uses browser storage under `my-universe-demo-1`. The [previous version](v1/index.html) uses `my-universe-v1`. Open it in the original browser on the same origin to see earlier entries. Journals are stored separately. Clearing site data removes local notes.
 
-The [public site](https://zy2804-oss.github.io/My-Universe-Live/) is maintained in a [separate deployment repository](https://github.com/zy2804-oss/My-Universe-Live). To publish this version, include all root HTML, CSS and JavaScript files, artwork/ and v1/.
+The [live site](https://zy2804-oss.github.io/My-Universe/) is published from this repository with GitHub Pages. Every push to `main` updates it within a minute or two. Work on your own branch to try something without changing the live site.
+
+After editing a `.js` or `.css` file, raise the number after `?v=` in `index.html`, so browsers load the new file.
+
+[CHANGELOG.md](CHANGELOG.md) records what changed and why.
 
 ## Content and services
 
