@@ -38,7 +38,7 @@ const Store = (() => {
   const api = {
     get s() { return S; }, get can() { return can; },
     save() { clearTimeout(timer); timer = setTimeout(write,350); }, write,
-    reset() { S = seed(); write(); },
+    reset() { Patterns.reset(); S = seed(); write(); },
     work: id => S.custom[id] || WORKS[id],
     has: id => !!S.stars[id],
     /* her photo, then the real cover, then one drawn from the title */

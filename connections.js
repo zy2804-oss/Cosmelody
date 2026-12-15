@@ -9,7 +9,8 @@ function mountConnections(panel, source) {
   const toggle = $('[data-list]',root);
   const add = $('[data-connect]',root);
   const editor = $('[data-editor]',root);
-  let mode = 'closed';
+  let mode = 'closed', pending;
+  panel.leave = () => pending?.abort();
   const near = () => Store.near(source);
 
   function count() {
@@ -17,6 +18,7 @@ function mountConnections(panel, source) {
     toggle.setAttribute('aria-expanded',String(mode !== 'closed'));
   }
   function show(next,html) {
+    pending?.abort();
     mode = next;
     count();
     add.hidden = next === 'search' || next === 'edit';
@@ -94,6 +96,8 @@ function mountConnections(panel, source) {
     const form = $('form',editor);
     const reason = $('textarea',form);
     reason.value = old?.why || '';
+    const suggestion = old ? null : Discovery.bindReasons(form,source,target,
+      (pending = new AbortController()).signal);
     function save(next) {
       if (!Store.changeLink(source,target,next)) {
         const error = $('[role=alert]',form);
@@ -101,10 +105,13 @@ function mountConnections(panel, source) {
         error.hidden = false;
         return;
       }
+      const token = next && !old ? Discovery.record('connect',target,source,
+        suggestion?.current() || {relationshipType:next.k}) : null;
       Sky.sync();
       cancel();
       Toast(next ? (old ? 'Connection updated' : 'Stars connected') : 'Connection removed',() => {
         if (!Store.changeLink(source,target,old)) return Toast('Could not undo this change');
+        if (token) Patterns.undo(token);
         Sky.sync();
         page?.refreshConnections?.();
         if (page?.P === PAGES.home) PAGES.home.update(page,cur);

@@ -168,31 +168,89 @@ PAGES.explore = {
   bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id), camera(r,o) { Sky.go('explore',{...o,focus:r.id,lock:true,cover:[40,40,30]}); Sky.S.lit = .35; },
   html:r => `<section class="ways on"><div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><button data-next>Refresh</button></div><div class="three"></div></section>`,
   mount(p,r) {
-    const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el), noted = [r.id,...Store.near(r.id).map(n => n.id)].filter(id => Store.s.stars[id].note.trim()); let all = Find.ways(r.id), at = 0, round = 0, ctl;
+    const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el);
+    const ctl = new AbortController();
+    let remote = [], all = Discovery.order(r.id), at = 0, touched = false;
+    const seen = new Set();
+    const freeze = () => { touched = true; };
+    for (const event of ['focusin','pointerdown','pointerover']) box.addEventListener(event,freeze);
     const head = say => { const n = cards.filter(Boolean).length; $('[data-head]',el).textContent = say || (n ? cap(word(n)) + (n === 1 ? ' way' : ' ways') + ' out from ' + T(r.id) : 'Nothing I can explain leads out from ' + T(r.id) + ' yet. Write about it, or link it to something.'); };
     const offer = () => Sky.offer(cards.filter(c => c && !c.done));
     const card = (i,o,d = 0) => { cards[i] = o; const c = document.createElement('article'); c.className = 'way'; if (!o) { box.children[i] ? box.children[i].replaceWith(c) : box.append(c); c.style.visibility = 'hidden'; return; } const w = Store.work(o.id);
+      seen.add(o.id);
       c.innerHTML = `<span class="m">${esc(o.head)}</span><h2>${esc(w.title)}</h2><span class="m">${esc(w.kind === 'Person' ? w.by : [w.kind,Store.by(o.id)].filter(Boolean).join(', '))}</span><p>${because(o)}</p><span data-do style="display:flex;flex-wrap:wrap;gap:0 22px"><button data-add>Add</button><button data-later>Later</button><button class="m" data-no>Not for me</button>${o.quote ? '<button class="m" data-mute>Don’t quote this</button>' : ''}</span>`;
       box.children[i] ? box.children[i].replaceWith(c) : box.append(c); Move.rules([c],d); Move.rise(c.children,d+60,45); Pics.find(w);
       c.onpointerenter = () => Sky.S.hot = o.done ? null : o.id; c.onpointerleave = () => Sky.S.hot = null;
       const done = html => { o.done = true; Sky.S.hot = null; Move.swap($('[data-do]',c),html); }, next = () => { card(i,all[at++] || null); offer(); head(); };
-      $('[data-add]',c).onclick = () => { const links = Find.links(w); if (!links.some(l => l[0] === r.id) && (!o.via.length || o.quote)) links.unshift([r.id,o.quote ? 'I wrote “' + o.quote + '”' : o.say,o.quote ? 'mine' : 'fact']); const undo = Store.snapshot(); const g = Sky.ghost(o.id); Store.add(w,links); Sky.sync(); offer(); refreshTotal(); if (g) Move.toNav('home',o.id,{x:g.x,y:g.y,w:64,h:64}); done(`<a class="u" href="#star-${o.id}">In my universe, open it</a>`); if (!reveal(o.id)) Toast(w.title + ' is in my universe',() => { undo(); Sky.sync(); refreshTotal(); card(i,{...o,done:false}); offer(); }); };
-      $('[data-later]',c).onclick = () => { const g = Sky.ghost(o.id); Store.hold(o.id); Store.s.later.unshift({id:o.id,from:r.id}); Store.save(); if (g) Move.toNav('collections',o.id,{x:g.x,y:g.y,w:64,h:64}); done('<a class="u" href="#collections">Waiting in Later</a>'); offer(); };
-      $('[data-no]',c).onclick = () => { Store.hold(o.id); Store.s.passed.push(o.id); Store.save(); next(); };
+      $('[data-add]',c).onclick = () => {
+        if (o.done || Store.has(o.id)) return;
+        // Accepting a remote recommendation adds the work only. Connect is the
+        // sole confirmation step for any suggested relationship.
+        const links = o.remote || o.classification === 'interpretive' ? [] : Find.links(w);
+        if (!o.remote && !o.classification && !links.some(l => l[0] === r.id) && (!o.via.length || o.quote)) {
+          links.unshift([r.id,o.quote ? 'I wrote “' + o.quote + '”' : o.say,o.quote ? 'mine' : 'fact']);
+        }
+        const undo = Store.snapshot(), g = Sky.ghost(o.id);
+        Store.add(w,links);
+        const token = Discovery.record('accept',o.id,r.id,o);
+        Sky.sync(); offer(); refreshTotal();
+        if (g) Move.toNav('home',o.id,{x:g.x,y:g.y,w:64,h:64});
+        done(`<a class="u" href="#star-${esc(o.id)}">In my universe, open it</a>`);
+        if (!reveal(o.id)) Toast(w.title + ' is in my universe',() => {
+          undo(); Patterns.undo(token); Sky.sync(); refreshTotal();
+          if (!ctl.signal.aborted && cards[i] === o) { card(i,{...o,done:false}); offer(); }
+        });
+      };
+      $('[data-later]',c).onclick = () => {
+        if (o.done) return;
+        const g = Sky.ghost(o.id);
+        Store.hold(o.id); Store.s.later.unshift({id:o.id,from:r.id}); Store.save();
+        Discovery.record('later',o.id,r.id,o);
+        if (g) Move.toNav('collections',o.id,{x:g.x,y:g.y,w:64,h:64});
+        done('<a class="u" href="#collections">Waiting in Later</a>'); offer();
+      };
+      $('[data-no]',c).onclick = () => {
+        if (o.done) return;
+        Store.hold(o.id); Store.s.passed.push(o.id); Store.save();
+        Discovery.record('dismiss',o.id,r.id,o); next();
+      };
       const mu = $('[data-mute]',c); if (mu) mu.onclick = () => { const undo = Store.snapshot(); (Store.s.muted = Store.s.muted || []).push(o.quote); Store.save(); next(); Toast('That line will not be brought up again',() => { undo(); card(i,o); offer(); }); };
     };
     const three = d => { for (let i = 0; i < 3; i++) card(i,all[at++] || null,d+i*90); offer(); head(); };
-    btn.onclick = async () => {
-      const ask = Mind.on && (noted.length || !(Store.s.ties || {})[r.id]);
-      if (ask) {
-        btn.disabled = true; btn.textContent = 'One moment'; head(noted.length ? 'Reading your notes again' : 'Looking up who made it'); $$('.way',box).forEach(c => c.animate([{opacity:1},{opacity:.3}],{duration:400,fill:'forwards'})); ctl = new AbortController();
-        const jobs = [noted.length ? Mind.meet(noted,'',false,ctl.signal).then(l => noted.forEach(id => { const m = l.filter(x => x.star === id); if (m.length) Mind.keep(id,m); })) : null]; if (Mind.web && !(Store.s.ties || {})[r.id] && Store.work(r.id).cat !== 'Themes') jobs.push(Mind.facts(Store.work(r.id),ctl.signal).then(f => Mind.learn(r.id,f)));
-        await Promise.allSettled(jobs.filter(Boolean)); if (!el.isConnected) return; btn.disabled = false; btn.textContent = 'Refresh';
-        const shown = new Set(cards.filter(Boolean).map(c => c.id)), fresh = Find.ways(r.id); all = [...fresh.filter(o => !shown.has(o.id)),...fresh.filter(o => shown.has(o.id))]; at = 0; round++;
-      } else if (at >= all.length) { all = Find.ways(r.id); at = 0; }
-      three(0); if (!ask && at >= all.length && all.length) head('That is everything I can explain from ' + T(r.id) + ' so far');
+    const rerank = () => {
+      const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote));
+      const unseen = fresh.filter(o => !seen.has(o.id));
+      if (unseen.length) all = unseen;
+      else {
+        const current = new Set(cards.filter(Boolean).map(o => o.id));
+        seen.clear();
+        all = [...fresh.filter(o => !current.has(o.id)),...fresh.filter(o => current.has(o.id))];
+      }
+      at = 0;
     };
-    if (!all.length && !Mind.on) btn.hidden = true; Mind.ready.then(ok => { if (ok) btn.hidden = false; }); p.leave = () => ctl && ctl.abort(); three(520);
+    btn.onclick = () => {
+      freeze(); btn.textContent = 'Refresh'; rerank(); three(0);
+      if (at >= all.length && !remote.length && all.length) head('That is everything I can explain from ' + T(r.id) + ' so far');
+    };
+    p.leave = () => ctl.abort();
+    three(520);
+    const started = performance.now();
+    if (!all.length) btn.hidden = true;
+    Discovery.explore(r.id,ctl.signal).then(items => {
+      if (ctl.signal.aborted || !el.isConnected || !items.length) return;
+      remote = items;
+      const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote));
+      btn.hidden = !fresh.length;
+      // Never swap a choice under a pointer or after the reader has settled.
+      if (!touched && (!all.length || performance.now()-started < 1200)) {
+        if (fresh.slice(0,3).some((o,i) => o.id !== cards[i]?.id || o.say !== cards[i]?.say)) {
+          all = fresh; at = 0; seen.clear(); three(0);
+        } else { all = fresh; }
+      } else {
+        all = fresh.filter(o => !seen.has(o.id)); at = 0;
+        if (all.length) btn.hidden = false;
+      }
+    });
   },
   tap(id) { if (!id) return; if (id === cur.id) go('star-' + id); else if (Store.has(id)) go('explore-' + id); }, slot:() => null, delay:420
 };
@@ -372,6 +430,7 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
     const tie = () => { const l = Find.links(pick.w), was = new Set(pick.links.map(x => x[0])); pick.links = l; l.forEach(x => { if (!was.has(x[0])) on[x[0]] = true; }); if (!pick.set) { pick.p = Store.spot(l.filter(x => on[x[0]])); } draft(); ties(); };
     const draft = () => { const l = pick.links.filter(x => on[x[0]]); Sky.draft({id:pick.w.id,work:pick.w,links:l,p:pick.p}); };
     const choose = (w,img) => {
+      Discovery.rememberPublic(w);
       stop(); clearTimeout(timer); ctl && ctl.abort(); ctl = null; const from = Move.box(img), links = Find.links(w); pick = {w,links,p:Store.spot(links)}; on = Object.fromEntries(links.map(l => [l[0],true])); edit = !!w.own; el.classList.remove('asking'); side.scrollTop = 0; el.scrollTop = 0; draft(); if (Sky.narrow()) Sky.go('star'); Object.assign(Sky.S,{focus:w.id,lock:true,placed:false,cover:[232,232,8],zoom:1,lit:.1,scroll:0}); Sky.turn(w.id); drawPic(); review();
       const c = $('[data-pic] .cover',el); if (c) { if (from) Move.fly('new',{src:c.src,el:c,from,dur:1000}); else Move.reveal([c],260); } else Move.rise($$('.spot',el),300);
       Pics.find(w).then(ok => { if (ok && pick && pick.w === w) drawPic(); });
@@ -425,6 +484,7 @@ function build(r) {
 }
 function route() {
   const next = parse(), prev = cur; if (prev && prev.view === next.view && prev.id === next.id) return; const P = PAGES[viewOf(next.view)], old = page, same = old && old.P === P && P.update; cur = next;
+  if (next.view === 'explore') Discovery.record('explore',next.id,prev?.id);
   // Keep the category camera and selection on the existing navigation trail.
   if (prev?.view === 'cat' && !same) {
     prev.camera = {yaw:Sky.cam.yaw, pitch:Sky.cam.pitch, zoom:Sky.S.zoom, selected:Sky.S.peek};

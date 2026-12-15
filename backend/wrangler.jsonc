@@ -1,0 +1,17 @@
+{
+  "name": "my-universe-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "vars": {
+    "OPENAI_MODEL": "gpt-5.4-nano",
+    "ALLOWED_ORIGINS": "",
+    "MONTHLY_REQUEST_LIMIT": "1000"
+  },
+  "durable_objects": {
+    "bindings": [{"name": "QUOTA", "class_name": "Quota"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Quota"]}]
+}

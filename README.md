@@ -1,18 +1,50 @@
 # My Universe
 
-**Live site:** https://zy2804-oss.github.io/My-Universe/
+[My Universe on GitHub Pages](https://zy2804-oss.github.io/My-Universe/)
 
 ![Home](docs/home.jpg)
 
 Explore music, films, books, people, games and personal memories on a star map.
 
+## OpenAI production access
+
+GitHub Pages serves the frontend from `zy2804-oss/My-Universe`. The [Sites API](https://my-universe-api-zy2804.kx2230.chatgpt.site) calls the OpenAI Responses API with `gpt-5.4-nano`. Visitors use the owner's API project and do not enter their own keys.
+
+| Setting | Value |
+| --- | --- |
+| Key name in the OpenAI dashboard | `Universe-codex` |
+| Server secret | `OPENAI_API_KEY` |
+| Key lifetime | 30 days from 2026-12-15, expiring around 2027-01-14 |
+| Allowed browser origin | `https://zy2804-oss.github.io` |
+| Shared usage counters | D1 binding `DB` |
+| Monthly limit | 1,000 model attempts per UTC month, including failures |
+
+**Key rotation.** Before expiry, create a replacement key in the owner's OpenAI project. Update the Sites secret `OPENAI_API_KEY`, redeploy the backend, and test both routes. Revoke the previous key once the replacement works. Never put a key value in the browser, repository or logs.
+
+The Worker allows eight requests per client and 90 total per minute. It accepts up to 4 KiB of JSON, times out after 14 seconds and caches successful results in memory for 30 minutes. The monthly cap limits attempts. Actual charges depend on token usage.
+
+## Explore and Connect
+
+- **Explore** calls `POST /api/explore` for one public work. The model selects from a fixed public catalogue. The browser ranks and deduplicates the results for the three existing slots.
+- **Connect** calls `POST /api/connections` for two public works. Cycle through three suggestions using the hint beside the reason field. Clear keeps your own words. Only Save connection writes a link.
+
+These requests contain only public titles, creators, years and types. Notes, photos, personal links and browsing history stay on the device. AI suggestions are interpretations or reflection prompts. Local features remain available when the API is unavailable.
+
+The browser stores up to 256 feedback events under `my-universe-patterns-1`. Initial weights are 35% relevance, 30% personal preference, 15% community preference, 10% timeliness and 10% discovery. Unknown signals use `?` and their weights are redistributed. No community data is collected.
+
 ## Run locally
 
-From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1`, then open [My Universe](http://127.0.0.1:8000/). No build step is required. Run `python3 verify_artwork.py` to check bundled images.
+Use Node.js 22 or newer. Run `node backend/local.mjs` from the repository root and open [My Universe](http://127.0.0.1:8793/). The server serves only the app, artwork and API routes. No installation or build is required.
+
+On macOS, double-click **Start My Universe.command**. Enter an OpenAI key at the hidden prompt for that session or press Return for local mode. Stop the server with Control-C.
+
+For an unattended start, set `OPENAI_API_KEY` in the server environment or an untracked, owner-only `.env` based on `.env.example`. Use `OPENAI_MODEL` to select a different model. Local usage counters reset on restart.
+
+Run `node --test tests/*.test.mjs` for automated checks with mocked external services and `python3 verify_artwork.py` to check the artwork.
 
 ## Category focus
 
-Open [Screen](http://127.0.0.1:8000/#cat-screen) and select Chungking Express. Hover over a different star to preview its connections. Move away to restore the selection. Click or tap a star twice to select it and then open its journal. Close the journal to resume exploring. Click empty space to clear the selection or choose the active category again to return to the full map.
+Open [Screen](http://127.0.0.1:8793/#cat-screen) and select Chungking Express. Hover over a different star to preview its connections. Move away to restore the selection. Click or tap a star twice to select it and then open its journal. Close the journal to resume exploring. Click empty space to clear the selection or choose the active category again to return to the full map.
 
 The map and visual settings live in `sky.js`. Navigation, category controls and selection live in `script.js`.
 
@@ -53,6 +85,12 @@ library.js            a wider shelf of works, and the facts that connect them
 films.js              13,026 films with posters, loaded only when someone searches
 store.js              what a visitor keeps (in their own browser), covers, online search
 mind.js               reads notes, finds the people behind works, gives each suggestion its reason
+connections.js        edits confirmed links and displays optional suggestions
+api-client.js         filters public fields and merges validated results with the local library
+patterns.js           remembers decisions on this device
+ranking.js            scores candidates and picks diverse groups of three
+backend/              loopback host, Worker, model adapter, quotas and public catalogue
+tests/                automated API, storage, privacy and ranking checks
 clues.js              finds collections
 sky.js                the sphere and its camera
 motion.js             covers that travel between pages, text, menu letters
@@ -76,4 +114,4 @@ After editing a `.js` or `.css` file, raise the number after `?v=` in `index.htm
 
 ## Content and services
 
-The bundled film index in films.js is derived from [prust/wikipedia-movie-data](https://github.com/prust/wikipedia-movie-data), from Wikipedia under CC BY-SA. See artwork/catalog.js for cover credits. Online searches can contact iTunes, MusicBrainz, Open Library and Wikipedia. Personal DJ uses local rules in a regular browser and links to external players. In Claude-enabled environments, note analysis and suggestions can use Claude.
+The bundled film index in films.js is derived from [prust/wikipedia-movie-data](https://github.com/prust/wikipedia-movie-data), from Wikipedia under CC BY-SA. See artwork/catalog.js for cover credits. Online searches can contact iTunes, MusicBrainz, Open Library and Wikipedia. Personal DJ uses local rules in a regular browser and links to external players. The legacy note tools in Claude-enabled hosts are separate from the OpenAI routes above.
