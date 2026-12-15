@@ -55,7 +55,7 @@ test('Explore uses only the configured OpenAI key and public shelf and caches wi
   const keys=[];
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     assert.equal(url,'https://api.openai.com/v1/responses');
-    assert.equal(options.redirect,'error');
+    assert.equal(options.redirect,'manual');
     keys.push(options.headers.authorization);
     const json=JSON.parse(options.body);
     assert.deepEqual(JSON.parse(json.input),[song]);
@@ -107,6 +107,7 @@ test('model assertions, duplicates, invalid scores and upstream errors fail clos
     reply([{...three[0],classification:'fact'},...three.slice(1)]),
     reply([{...three[0],confidence:2},...three.slice(1)]),
     reply([three[0],three[0],three[2]]),new Response('private note or secret',{status:500}),
+    Response.redirect('https://example.org/unexpected',307),
     Response.json({status:'incomplete',output:[]}),
     Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'refusal'}]}]})]) {
     upstream=response;
