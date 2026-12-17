@@ -1,6 +1,8 @@
-# My Universe
+# Cosmelody
 
-[My Universe on GitHub Pages](https://zy2804-oss.github.io/My-Universe/)
+Cosmelody was called my universe until 17 December 2026. The repository, the web address and what browsers store keep the old name, so that links and saved stars go on working. My Universe is now only the name of the page with the map.
+
+[Cosmelody on GitHub Pages](https://zy2804-oss.github.io/My-Universe/)
 
 ![Home](docs/home.jpg)
 
@@ -63,7 +65,7 @@ Every number is a first guess and can be changed in `Signals.CONFIG` and `Rankin
 
 ## Run locally
 
-Use Node.js 22 or newer. Run `node backend/local.mjs` from the repository root and open [My Universe](http://127.0.0.1:8793/). The server serves only the app, artwork and API routes. No installation or build is required.
+Use Node.js 22 or newer. Run `node backend/local.mjs` from the repository root and open [Cosmelody](http://127.0.0.1:8793/). The server serves only the app, artwork and API routes. No installation or build is required.
 
 On macOS, double-click **Start My Universe.command**. Enter an OpenAI key at the hidden prompt for that session or press Return for local mode. Stop the server with Control-C.
 

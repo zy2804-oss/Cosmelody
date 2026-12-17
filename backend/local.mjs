@@ -93,6 +93,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.env.PORT || 8793);
   const server = createLocalServer({ env: process.env });
   server.listen(port, '127.0.0.1', () => {
-    console.log('My Universe  http://127.0.0.1:' + server.address().port);
+    console.log('Cosmelody  http://127.0.0.1:' + server.address().port);
   });
 }

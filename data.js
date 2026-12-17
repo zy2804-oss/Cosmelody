@@ -1,4 +1,4 @@
-/* my universe: the works, how they relate, and the stars the demo opens with.
+/* Cosmelody: the works, how they relate, and the stars the demo opens with.
    Everything a visitor changes lives in their own browser, not here. */
 const ART = id => ARTWORK[id] ? 'artwork/' + ARTWORK[id][0] : '';
 

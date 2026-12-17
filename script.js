@@ -594,7 +594,7 @@ function route() {
     const origin = trail.find(item => item.view === 'cat' && item.id === next.id);
     next.camera = origin?.camera;
   }
-  document.title = next.id && Store.work(next.id) ? T(next.id) + ' · my universe' : 'my universe';
+  document.title = next.id && Store.work(next.id) ? T(next.id) + ' · Cosmelody' : 'Cosmelody';
   $$('[data-bg]').forEach(i => i.classList.toggle('on',i.dataset.bg === P.bg)); $$('[data-nav]').forEach(a => a.dataset.nav === P.nav ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   const main = ['home','collections','archive','dj'].includes(viewOf(next.view)), act = $('#act'), last = trail[trail.length-1]; if (main) trail = [next]; else if (prev && ['view','open','thread'].includes(next.view)) trail = [...trail.filter(t => t.view !== next.view),next];
   const from = [...trail].reverse().find(t => t !== next) || {view:'home',id:''}; act.write(main ? 'Add New Star' : 'Close'); act.href = '#' + (main ? 'add' : next.view === 'star' && ['home','near'].includes(from.view) || next.view === 'explore' && ['home','near'].includes(from.view) ? 'near-' + next.id : next.view === 'add' ? (['home','near'].includes(from.view) ? 'home' : from.view + (from.id ? '-' + from.id : '')) : from.view + (from.id ? '-' + from.id : ''));
