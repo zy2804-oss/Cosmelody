@@ -17,7 +17,10 @@ const ALBUMS = [[21,'2006-09-21'],[22,'2003-08-19']].map(([collectionId,d]) => (
 function app(status = 200) {
   const calls = [];
   const fetch = async url => {
-    const u = new URL(url), a = u.searchParams; calls.push(url); if (u.hostname !== 'itunes.apple.com') return new Response('no',{status:404});
+    const u = new URL(url), a = u.searchParams; calls.push(url); if (a.get('action') === 'wbsearchentities') return Response.json({search:[{id:'Q1'}]});
+    if (a.get('action') === 'wbgetentities') return Response.json({entities:{Q1:{id:'Q1',labels:{en:{value:'Stefanie Sun'}},descriptions:{en:{value:'Singaporean singer'}},aliases:{},sitelinks:{},claims:{P1902:[{rank:'normal',mainsnak:{datavalue:{value:'SP7'}}}]}}}});
+    if (u.hostname === 'open.spotify.com') return Response.json({title:'Stefanie Sun',thumbnail_url:'https://image-cdn.spotifycdn.com/image/x'});
+    if (u.hostname !== 'itunes.apple.com') return new Response('no',{status:404});
     if (status !== 200) return new Response('slow down',{status});
     const shop = a.get('country').toLowerCase();
     if (u.pathname === '/lookup') return Response.json({results:a.get('entity') ? TRACKS.filter(t => String(t.artistId) === a.get('id') && t.shop === shop) : ALBUMS});
@@ -65,4 +68,9 @@ test('every song can be heard on both services, and one typed by hand is not sea
 });
 test('a song the search leaves out is found on the page of its singer', async () => {
   const {Music} = app(); assert.equal((await Music.match(song('Nights','Frank Ocean'))).album,'Blonde');
+});
+test('a singer found on Wikipedia is shown as on Spotify, and a photo of the user is left alone', async () => {
+  const {Pics,WORKS,Store} = app(), w = Object.values(WORKS).find(x => x.title === 'Stefanie Sun'); w.img = 'https://thumb.wikimedia.org/a.jpg';
+  assert.equal(await Pics.find(w),true); assert.match(w.img,/spotifycdn/); assert.match(Store.s.listen[w.id].Spotify,/SP7$/);
+  assert.equal(Pics.wants({...w,listen:undefined,img:'data:image/jpeg;base64,AA'}),false);
 });

@@ -223,16 +223,19 @@ const Pics = (() => {
   const tried = new Set();
   /* a cover kept by an earlier version was matched by the singer alone. It stays until the right one is found */
   const old = w => w.cat === 'Music' && !w.listen && !!(Store.s.imgs || {})[w.id] && !Store.s.custom[w.id];
+  /* a musician found on Wikipedia is shown as on Spotify, when Spotify has them */
+  const borrowed = w => Music.musical(w) && !(w.listen || {}).Spotify && /\bwiki(media|pedia)\.org/.test(w.img || ''), wants = w => !w.img || Covers.bad.has(w.img) || old(w) || borrowed(w);
   return {
+    wants,
     async find(w) {
-      if (!w || (w.cat !== 'Music' && Net.shut) || (w.img && !Covers.bad.has(w.img) && !old(w)) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id);
+      if (!w || (w.cat !== 'Music' && Net.shut) || !wants(w) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id);
       try {
         let src = ''; if (w.cat === 'Music') { const a = await Music.match(w); if (a) { src = a.img; Music.heard(w,'Apple Music',a.url); } else if (w.kind === 'Album') src = await Facts.sleeve(w); }
         else src = w.kind === 'Person' ? await Facts.portrait(w) : await Search.poster(w);
-        if (!src) return false; w.img = src; if (!Store.s.custom[w.id] && WORKS[w.id]) (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); return true;
+        if (!src || (borrowed(w) && !Covers.bad.has(w.img))) return false; w.img = src; if (!Store.s.custom[w.id] && WORKS[w.id]) (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); return true;
       } catch { setTimeout(() => tried.delete(w.id),60000); return false; }
     },
-    async warm() { for (const id of Store.ids()) { const w = Store.work(id); if (w.cat !== 'Personal Stars' && (!w.img || old(w))) { await this.find(w); await new Promise(r => setTimeout(r,700)); } } }
+    async warm() { for (const id of Store.ids()) { const w = Store.work(id); if (w.cat !== 'Personal Stars' && wants(w)) { await this.find(w); await new Promise(r => setTimeout(r,700)); } } }
   };
 })();
 for (const id in Store.s.imgs || {}) if (WORKS[id] && !WORKS[id].img) WORKS[id].img = Store.s.imgs[id];

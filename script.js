@@ -444,7 +444,7 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
       const a = $('[data-ask]',box); if (a) a.onclick = askClaude; $$('[data-k]',box).forEach(b => b.onclick = () => { const w = own(url ? 'New star' : t,b.dataset.k); if (url) w.out = ['Link',t]; choose(w); });
       if (anim) Move.rise($$('.hit,h2,.tabs,.kinds',box),0,24);
       /* what is shown without a picture gets one: music as soon as Apple Music has answered, the rest once the search has settled */
-      if (net !== 'idle') list.slice(0,few).filter(w => (net === 'done' || (heard && w.cat === 'Music')) && !w.img && w.cat !== 'Personal Stars').forEach(w => Pics.find(w).then(ok => { const i = ok && box.isConnected && $(`.hit [data-cover="${CSS.escape(w.id)}"]`,box); if (i) i.src = w.img; }));
+      if (net !== 'idle') list.slice(0,few).filter(w => (net === 'done' || (heard && w.cat === 'Music')) && Pics.wants(w) && w.cat !== 'Personal Stars').forEach(w => Pics.find(w).then(ok => { const i = ok && box.isConnected && $(`.hit [data-cover="${CSS.escape(w.id)}"]`,box); if (i) i.src = w.img; }));
     };
     const askClaude = async () => { const t = q.trim(), c = new AbortController(); ctl && ctl.abort(); ctl = c; claude = 'looking'; net = 'done'; paint(); try { const l = await Mind.find(t,c.signal); if (c !== ctl) return; asked = l; claude = l.length ? 'done' : 'failed'; ADD.cat = 'All'; } catch (e) { if (c !== ctl) return; claude = 'failed'; } paint(true); };
     const look = () => {
