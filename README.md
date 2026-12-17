@@ -79,6 +79,17 @@ People and works already have stars of their own, so they are never the subject 
 
 In the code, the category is `'Personal Stars'`, the kind is `'Personal star'`, and the address is `#cat-personal-stars`. Stars saved under the earlier name `'Themes'` are renamed when the page opens (`store.js`). Confirmed changes to a collection are kept in `edits` as `{title, drop, add}`.
 
+## The guide cat
+
+A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. Three seconds after the last interaction it goes back.
+
+- Drag it to any of the four edges. With the keyboard, focus the cat and press Alt and an arrow key. While it waits it steps aside for small controls.
+- On a phone, tap it. Each tap explains the next thing on the page. Buttons still need only one tap.
+- **Turn off guide** says goodbye and stays off. **Help**, next to Add New Star, brings it back.
+- It only reads the page. It stores whether the welcome was seen, whether it is off, and where it is docked, under `my-universe-guide-1`.
+
+The words for each control are the `TIPS` list at the top of `guide.js`. When a control is added or renamed, add or change its line there. The picture is `artwork/guide-cat.webp`.
+
 ## Files
 
 ```
@@ -94,6 +105,7 @@ library.js            a wider shelf of works, and the facts that connect them
 films.js              13,026 films with posters, loaded only when someone searches
 store.js              what a visitor keeps (in their own browser), covers, online search
 mind.js               reads notes, finds the people behind works, gives each suggestion its reason
+guide.js, guide.css   the guide cat that explains controls
 connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library
 patterns.js           remembers decisions on this device

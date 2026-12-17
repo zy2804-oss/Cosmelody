@@ -20,7 +20,7 @@ async function start(t, options) {
 
 test('only the app, lazy catalog and supported artwork can be served', async t => {
   const origin = await start(t);
-  for (const path of ['/', '/index.html', '/style.css?v=9', '/artwork/catalog.js', '/films.js', '/artwork/sky/home.jpg', '/artwork/dj-cat.webp']) {
+  for (const path of ['/', '/index.html', '/style.css?v=9', '/artwork/catalog.js', '/films.js', '/artwork/sky/home.jpg', '/artwork/dj-cat.webp', '/guide.js', '/guide.css', '/artwork/guide-cat.webp']) {
     const response = await fetch(origin + path, { method: 'HEAD' });
     assert.equal(response.status, 200, path);
     assert.ok(Number(response.headers.get('content-length')) > 0);

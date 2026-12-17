@@ -1,0 +1,22 @@
+/* The guide cat. Nothing here changes the rest of the page except the quiet Help next to Add New Star */
+#help{color:var(--m);margin-right:28px}
+#help:hover{color:var(--t)}
+#guide{--ease:cubic-bezier(.45,0,.3,1)}
+.gcat{position:fixed;left:0;top:0;z-index:5;opacity:.72;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .5s var(--ease),opacity .5s var(--ease);will-change:transform}
+.gcat img{display:block;width:100%;height:100%;pointer-events:none;-webkit-touch-callout:none}
+.out .gcat{opacity:1}
+.gcat:focus-visible{outline-offset:-2px;border-radius:12px}
+.held .gcat{cursor:grabbing;transition:transform .09s linear,opacity .2s}
+/* away from an edge the photo has no table to stand on, so its lower end fades */
+.held .gcat img{-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+.gsay{position:fixed;left:0;top:0;z-index:5;box-sizing:border-box;width:max-content;max-width:min(292px,calc(100vw - 24px));padding:15px 44px 9px 18px;border-radius:20px;background:#16211F;color:var(--t);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.open .gsay{opacity:1;visibility:visible;transition:opacity .5s var(--ease)}
+.gsay p{margin:0;text-wrap:pretty}
+.gx{position:absolute;right:4px;top:4px;width:40px;height:40px;text-align:center;font-size:20px;color:var(--m)}
+.goff{font-size:13px;line-height:34px;color:var(--m)}
+.gx:hover,.goff:hover{color:var(--t)}
+.bye .gx,.bye .goff{display:none}
+.bye .gsay{padding:15px 18px}
+.off .gcat{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+@media(max-width:899px){#help{margin-right:18px}}
+@media print{#guide{display:none}}

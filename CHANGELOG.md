@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed and why.
 
+## The guide cat, 16 December 2026
+
+- A cat at the edge of the screen explains one control at a time, so a new visitor can start without a tutorial. It can be dragged to any edge, closed, or turned off. **Help** in the header brings it back.
+- It works with a mouse, a keyboard and touch, and follows the reduced motion setting.
+- Nothing else on the site changed: the guide is in its own files, `guide.js` and `guide.css`.
+
 ## Personal Stars, 15 December 2026
 
 - **Themes are now Personal Stars.** "Theme" was read as a way to add new categories. A personal star is anything from the user's own life. It has no types: one name is enough. It stays one of the six categories. Stars saved as Themes are kept and renamed.
