@@ -22,6 +22,35 @@ textarea:focus-visible,.line input:focus-visible,.ed:focus-visible{outline:0}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 30px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 img{display:block}
+
+/* The public Love Story example uses the existing type, rules and colours. */
+.case-start{position:absolute;top:112px;left:32px;max-width:320px}
+.case-start>a{display:flex;flex-direction:column;margin-top:10px;font-size:24px;line-height:32px;letter-spacing:-.035em}
+.case-start>a>span{font-size:14px;line-height:22px;letter-spacing:0}
+.case-path{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:20px;font-size:14px;line-height:24px}
+.case-path a{overflow-wrap:anywhere;min-height:32px;padding:4px 0}
+.case-path a[aria-current=page]{color:var(--t)}
+.case-heading{font-size:32px;line-height:1.2;letter-spacing:-.04em}
+.case-tagline{margin-top:8px;color:var(--m)}
+.case-actions{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+.case-actions a,.case-actions button{min-height:44px;line-height:44px}
+.case-source{margin-top:8px;color:var(--m);font-size:13px;line-height:22px}
+.case-source summary{cursor:pointer;min-height:32px;line-height:32px}
+.case-source p{min-height:0;overflow-wrap:anywhere}
+.case-related{margin-top:30px}
+.case-related>summary{cursor:pointer;min-height:44px;line-height:44px}
+.case-related>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:14px}
+.case-related .way h2{font-size:24px;line-height:30px}
+.case-description{margin-top:18px;overflow-wrap:anywhere}
+.case-more{margin-top:24px;padding-bottom:24px}
+.case-more>summary{cursor:pointer;min-height:44px;line-height:44px}
+.case-ways{top:48%;bottom:0;overflow-y:auto;padding-bottom:30px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+@media(max-width:899px){
+  .case-start{left:20px;right:20px;top:112px;max-width:300px}
+  .case-related>div{grid-template-columns:minmax(0,1fr)}
+  .ways.case-ways{top:auto;bottom:auto;overflow:visible;margin-top:520px;padding-bottom:40px}
+  .case-heading{overflow-wrap:anywhere}
+}
 .cover{object-fit:cover;border-radius:3px;background:#07100F}
 
 /* layers that outlive every page */

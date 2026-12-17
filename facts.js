@@ -124,7 +124,7 @@ const Facts = (() => {
 
   /* ---------------------------------------------------------------- everything known about one work */
   async function fill(w,signal) {
-    if (w.cat === 'Personal Stars' || w.own) return null;
+    if (w.cat === 'Personal Stars' || w.own || (typeof CaseStudy !== 'undefined' && CaseStudy.key(w.id))) return null;
     let f = null;
     /* Apple Music says what the song is, MusicBrainz who made it. The earliest year is MusicBrainz's to say */
     const a = w.cat === 'Music' ? await Music.match(w,signal).catch(() => null) : null;
@@ -222,7 +222,7 @@ const Facts = (() => {
     if (WORKS[w.id] && !S.custom[w.id]) { (S.more = S.more || {})[w.id] = w.more; (S.src = S.src || {})[w.id] = {src:w.src,loose:w.loose}; if (w.wd) (S.wd = S.wd || {})[w.id] = w.wd; }
     Store.save(); return Object.keys(w.more).length > before;
   }
-  for (const id in Store.s.src || {}) if (WORKS[id]) Object.assign(WORKS[id],Store.s.src[id]);
+  for (const id in Store.s.src || {}) if (WORKS[id] && !(typeof CaseStudy !== 'undefined' && CaseStudy.key(id))) Object.assign(WORKS[id],Store.s.src[id]);
   /* "Facts from MusicBrainz and Wikidata." When Wikidata gives a detail without a source, that is said too */
   function from(w) {
     const l = Object.entries(w.src || {}).filter(([,u]) => /^https:\/\//.test(u)); if (!l.length) return '';
