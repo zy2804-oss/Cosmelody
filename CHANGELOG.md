@@ -7,6 +7,7 @@ Newest first. Each entry says what changed and why.
 - A cat at the edge of the screen explains one control at a time, so a new visitor can start without a tutorial. It can be dragged to any edge, closed, or turned off. **Help** in the header brings it back.
 - It works with a mouse, a keyboard and touch, and follows the reduced motion setting.
 - Nothing else on the site changed: the guide is in its own files, `guide.js` and `guide.css`.
+- The scrambled letters in the menu settle in 0.2 seconds instead of 0.46 (`motion.js`).
 
 ## Personal Stars, 15 December 2026
 
