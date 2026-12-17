@@ -14,7 +14,7 @@ function app(fetch,initial,location = new URL('http://127.0.0.1:8793/')) {
     location,
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
   });
-  for (const file of ['artwork/catalog.js','data.js','library.js','patterns.js','ranking.js','store.js','mind.js','facts.js','api-client.js']) {
+  for (const file of ['artwork/catalog.js','data.js','library.js','patterns.js','ranking.js','han.js','store.js','mind.js','facts.js','music.js','api-client.js']) {
     vm.runInContext(script(file),scope,{filename:file});
   }
   return vm.runInContext('const T = id => Store.work(id).title; ({Discovery,Store,Patterns,WORKS})',scope);

@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed and why.
 
+## Music from Apple Music and Spotify, 17 December 2026
+
+- **Chinese, Japanese and Korean songs get their covers.** The app only asked Apple Music in the United States, where 孫燕姿 is Yanzi Sun and many songs are missing. It now asks the shop that fits the title (`music.js`).
+- **The cover is the one of the album a song first came out on**, not of a later best-of.
+- **Title and singer both have to agree.** Before, two Chinese titles of the same length counted as the same.
+- **Covers appear while searching**, as soon as Apple Music answers, without waiting for the other catalogues.
+- **Musicians look the way they do on Spotify.**
+- **Every song links to Apple Music and Spotify.**
+- **Album, year and genre come from Apple Music**, for songs already in the app as well. MusicBrainz still says who wrote and produced it.
+- **Explore from a singer** shows the songs people play most.
+
 ## Facts with a source, 16 December 2026
 
 - **Every category is looked up now, not only songs.** Films, series, games, albums, books and people get their facts from Wikidata. Songs also get their arranger, label and whether they are a cover, from MusicBrainz. Before, Look up again did nothing for anything but a song.

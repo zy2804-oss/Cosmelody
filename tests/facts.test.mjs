@@ -37,7 +37,7 @@ function app(saved) {
   };
   const scope = vm.createContext({window:{},Intl,URL,AbortController,setTimeout,clearTimeout,fetch,addEventListener(){},location:new URL('https://example.org/'),
     document:{currentScript:{dataset:{}},addEventListener(){}},localStorage:{getItem:k => storage.get(k),setItem:(k,v) => storage.set(k,v),removeItem(){}}});
-  for (const f of ['artwork/catalog.js','data.js','library.js','patterns.js','ranking.js','store.js','mind.js','facts.js']) vm.runInContext(script(f),scope,{filename:f});
+  for (const f of ['artwork/catalog.js','data.js','library.js','patterns.js','ranking.js','han.js','store.js','mind.js','facts.js','music.js']) vm.runInContext(script(f),scope,{filename:f});
   return {...vm.runInContext('const T = id => Store.work(id).title, esc = s => String(s); ({Facts,Store,Find,WORKS})',scope),calls};
 }
 const film = (by,year) => ({id:'t1',title:'Solaris',by,year,kind:'Film',cat:'Screen',genre:[],tags:[],more:{}});

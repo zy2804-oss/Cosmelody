@@ -87,11 +87,11 @@ There are three kinds of links. **Fact** can be checked. **My memory** was made 
 
 | Category | Facts | Search and pictures |
 | --- | --- | --- |
-| Music | MusicBrainz: writer, composer, arranger, producer, label. Albums: Wikidata | Apple Music, then Cover Art Archive |
+| Music | Apple Music: title, album, year, genre. MusicBrainz: writer, composer, arranger, producer, label. Albums: also Wikidata | Apple Music, then Spotify for albums, then Cover Art Archive |
 | Screen | Wikidata: director, writer, cast, camera, score, studio | Wikipedia, and the 13,026 films in `films.js` |
 | Games | Wikidata: developer, publisher, platforms, series | Wikipedia |
 | Books | Wikidata: original title, adaptations. Open Library: first year and editions | Open Library |
-| People | Wikidata: one identity for one person | Wikipedia |
+| People | Wikidata: one identity for one person | Musicians: Spotify, then Wikipedia. Others: Wikipedia |
 | Personal Stars | Nothing. They are the user's own | The user's photo |
 
 - **Only a certain match counts.** The director, author or developer has to agree. If not, the star gets no facts rather than wrong ones.
@@ -99,6 +99,10 @@ There are three kinds of links. **Fact** can be checked. **My memory** was made 
 - **What the user typed is never replaced.**
 - **One person is one star.** Adding Wang Fei when Faye Wong is kept asks whether they are the same person.
 - **A book has editions.** The user can choose the one they read, with its own cover.
+- **Music asks the right shop.** Apple Music in the United States lists 孫燕姿 as Yanzi Sun, with fewer songs. `music.js` therefore asks the Taiwan shop for Chinese titles and the Japan shop for Japanese ones, then the others. The title and the singer have to agree, and the cover is the one of the first album, not of a best-of.
+- **Apple Music's search needs no key** and allows about 20 questions a minute. Answers are kept, and after a refusal the app waits a minute.
+- **Spotify's own search needs a key and a Premium account.** Without it the app can only open a Spotify page whose number Wikidata knows, which covers most known artists. Every song still links to both services.
+- **紅豆 and 红豆 are one title.** `han.js` folds the two scripts for comparing only.
 - **Spotify is for showing and opening only.** Its developer policy does not allow its content to be given to an AI model, so a star added from a Spotify link is never sent to the API.
 
 All of these answer the page directly and need no key (`facts.js`, and `Search` in `store.js`). TMDB, IGDB, Google Books, Spotify's own API and YouTube need keys, which must never be in this public repository. They would have to be added to `backend/`.
@@ -129,6 +133,8 @@ library.js            a wider shelf of works, and the facts that connect them
 films.js              13,026 films with posters, loaded only when someone searches
 store.js              what a visitor keeps (in their own browser), covers, online search
 mind.js               reads notes, finds the people behind works, gives each suggestion its reason
+music.js              covers, albums and links from Apple Music and Spotify
+han.js                reads traditional and simplified Chinese as one, for comparing
 guide.js, guide.css   the guide cat that explains controls
 connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library

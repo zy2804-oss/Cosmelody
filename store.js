@@ -80,6 +80,8 @@ const Store = (() => {
     /* links: [[id, why, kind]] */
     add(work,links,extra) {
       if (!WORKS[work.id] || work.made) S.custom[work.id] = work;
+      /* a work from the shelf keeps the picture and the links found for it */
+      else { if (/^https:/.test(work.img)) (S.imgs = S.imgs || {})[work.id] = work.img; if (work.listen) (S.listen = S.listen || {})[work.id] = work.listen; }
       S.stars[work.id] = {...blank(),p:api.spot(links),at:Date.now(),...extra};
       for (const [id,why,k] of links) if (S.stars[id]) S.links.push([work.id,id,k,why]);
       S.later = S.later.filter(x => x.id !== work.id); api.save();
@@ -144,12 +146,6 @@ const Net = {fails:0,get shut() { return this.fails > 1; }};
 const Search = (() => {
   const get = async (url,signal) => { let r; try { r = await fetch(url,{signal}); } catch (e) { if (e.name === 'TypeError') Net.fails++; throw e; } Net.fails = 0; if (!r.ok) throw Error(r.status); return r.json(); };
   const esc = s => s.replace(/["\\]/g,'\\$&'), make = o => ({year:'',img:'',genre:[],tags:[],more:{},out:null,line:'',...o});
-  /* songs: Apple’s catalogue knows covers and dates. The year is the earliest release found, never a reissue. */
-  async function songs(q,s) {
-    const j = await get('https://itunes.apple.com/search?entity=song&limit=25&term=' + encodeURIComponent(q.replace(',',' ')),s), by = new Map();
-    for (const r of j.results || []) { if (!r.trackName || /\b(live|remix|karaoke|instrumental|tribute|cover)\b/i.test(r.trackName + ' ' + (r.collectionName || ''))) continue; const k = Mind.norm(r.trackName.replace(/\s*[([].*$/,'') + r.artistName), y = (r.releaseDate || '').slice(0,10), d = y && y !== '1970-01-01' ? y : '9999', had = by.get(k); if (!had) by.set(k,{r,d}); else if (d < had.d) by.set(k,{r:/taylor’s|taylor's/i.test(r.trackName) ? had.r : r,d}); }
-    return [...by.values()].slice(0,5).map(({r,d}) => make({id:'i' + r.trackId,title:r.trackName.replace(/\s*\((feat|with)[^)]*\)/i,''),by:r.artistName,year:d === '9999' ? '' : d.slice(0,4),kind:'Song',cat:'Music',genre:r.primaryGenreName ? [r.primaryGenreName] : [],img:(r.artworkUrl100 || '').replace('100x100bb','600x600bb'),more:r.collectionName ? {Album:r.collectionName} : {},mbq:1,at:'Apple Music',out:r.trackViewUrl ? ['Apple Music',r.trackViewUrl] : null}));
-  }
   async function books(q,s) {
     const j = await get('https://openlibrary.org/search.json?limit=3&fields=key,title,author_name,first_publish_year,cover_i&q=' + encodeURIComponent(q.replace(',',' ')),s);
     return (j.docs || []).filter(d => d.cover_i).slice(0,3).map(d => make({id:'b' + d.key.replace(/\W|works/g,''),title:d.title,by:(d.author_name || [])[0] || '',year:String(d.first_publish_year || ''),kind:'Book',cat:'Books',img:'https://covers.openlibrary.org/b/id/' + d.cover_i + '-L.jpg',at:'Open Library',out:['Open Library','https://openlibrary.org' + d.key]}));
@@ -163,12 +159,13 @@ const Search = (() => {
   }
   return {
     /* every source on its own: one that is slow or down does not hold the others */
-    async online(q,signal) {
-      const r = await Promise.allSettled([songs(q,signal),books(q,signal),wiki(q,signal)]), ok = r.filter(x => x.status === 'fulfilled');
+    async online(q,signal,early) {
+      const music = Promise.all([Music.songs(q,signal),Music.artists(q,signal).catch(() => [])]).then(([a,b]) => [...b,...a]); if (early) music.then(early,() => {});
+      const r = await Promise.allSettled([music,books(q,signal),wiki(q,signal)]), ok = r.filter(x => x.status === 'fulfilled');
       if (!ok.length) throw Error('offline');
       const lists = ok.map(x => x.value), out = [], t = q.split(',')[0].trim().toLowerCase();
       while (lists.some(l => l.length)) for (const l of lists) if (l.length) out.push(l.shift());
-      return out.sort((a,b) => (Mind.norm(b.title) === Mind.norm(t)) - (Mind.norm(a.title) === Mind.norm(t))).slice(0,12);
+      return out.sort((a,b) => (Mind.norm(b.title) === Mind.norm(t)) - (Mind.norm(a.title) === Mind.norm(t))).slice(0,16);
     },
     /* the shelf that comes with the page: instant, forgiving about spaces, accents and one wrong letter */
     shelf(q) {
@@ -210,12 +207,8 @@ const Search = (() => {
       const group = rel && rel['release-group'] && rel['release-group'].id;
       return {...w,more,img:w.img || (group ? 'https://coverartarchive.org/release-group/' + group + '/front-500' : ''),src:{MusicBrainz:'https://musicbrainz.org/recording/' + j.id},year:first && (!w.year || first < w.year) ? first : w.year,genre:g.length ? g : w.genre};
     },
-    async art(w) {
-      const album = w.kind === 'Album', N = Mind.norm, t = N(w.title), han = /^\p{Script=Han}+$/u, j = await get('https://itunes.apple.com/search?entity=' + (album ? 'album' : 'song') + '&limit=10&term=' + encodeURIComponent(w.title + ' ' + w.by));
-      const alike = x => { const n = N(String((album ? x.collectionName : x.trackName) || '').replace(/\s*[([].*$/,'')); return n === t || n === N(w.title.replace(/\s*[([].*$/,'')) || (han.test(n) && han.test(t) && n.length === t.length); };
-      const m = (j.results || []).find(x => alike(x) && (N(x.artistName).includes(N(w.by.split(',')[0]).slice(0,8)) || /[㐀-鿿]/.test(w.by))); return m ? m.artworkUrl100.replace('100x100bb','600x600bb') : ''; },
     async poster(w) { const l = await wiki(w.title + ' ' + (w.kind === 'Person' ? '' : w.year + ' ' + (w.kind === 'Game' ? 'video game' : w.kind === 'Series' ? 'television series' : w.kind.toLowerCase()))); const m = l.find(x => Mind.norm(x.title) === Mind.norm(w.title.replace(/[㐀-鿿]/g,''))) ; return m ? m.img : ''; },
-    async link(url,signal) { const j = await get('https://open.spotify.com/oembed?url=' + encodeURIComponent(url),signal); return make({id:'s' + (url.match(/(\w{16,})/) || [0,Date.now().toString(36)])[1].slice(0,24),title:j.title,by:'',kind:'Song',cat:'Music',img:j.thumbnail_url || '',at:'Spotify',out:['Spotify',url]}); }
+    async link(url,signal) { const j = await Music.spotify(url,signal); return make({id:'s' + (url.match(/(\w{16,})/) || [0,Date.now().toString(36)])[1].slice(0,24),title:j.title,by:'',kind:'Song',cat:'Music',img:j.img,at:'Spotify',out:['Spotify',url]}); }
   };
 })();
 
@@ -226,5 +219,20 @@ const Films = (() => {
   return api;
 })();
 /* covers for things on the shelf that came without one, from Wikipedia or Apple, where the page may ask */
-const Pics = (() => { const tried = new Set(); return {async find(w) { if (!w || Net.shut || (w.img && !Covers.bad.has(w.img)) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id); try { const u = w.cat === 'Music' ? null : w.kind === 'Person' ? await Facts.portrait(w) : await Search.poster(w), a = w.cat === 'Music' ? await Search.art(w) : null, src = u || a; if (!src) return false; w.img = src; if (Store.s.custom[w.id]) Store.save(); else if (WORKS[w.id]) { (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); } return true; } catch { return false; } },async warm() { for (const id of Store.ids()) if (!Net.shut && Store.work(id).cat !== 'Personal Stars' && !Store.work(id).img) { await this.find(Store.work(id)); await new Promise(r => setTimeout(r,700)); } }}; })();
+const Pics = (() => {
+  const tried = new Set();
+  /* a cover kept by an earlier version was matched by the singer alone. It stays until the right one is found */
+  const old = w => w.cat === 'Music' && !w.listen && !!(Store.s.imgs || {})[w.id] && !Store.s.custom[w.id];
+  return {
+    async find(w) {
+      if (!w || (w.cat !== 'Music' && Net.shut) || (w.img && !Covers.bad.has(w.img) && !old(w)) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id);
+      try {
+        let src = ''; if (w.cat === 'Music') { const a = await Music.match(w); if (a) { src = a.img; Music.heard(w,'Apple Music',a.url); } else if (w.kind === 'Album') src = await Facts.sleeve(w); }
+        else src = w.kind === 'Person' ? await Facts.portrait(w) : await Search.poster(w);
+        if (!src) return false; w.img = src; if (!Store.s.custom[w.id] && WORKS[w.id]) (Store.s.imgs = Store.s.imgs || {})[w.id] = src; Store.save(); return true;
+      } catch { setTimeout(() => tried.delete(w.id),60000); return false; }
+    },
+    async warm() { for (const id of Store.ids()) { const w = Store.work(id); if (w.cat !== 'Personal Stars' && (!w.img || old(w))) { await this.find(w); await new Promise(r => setTimeout(r,700)); } } }
+  };
+})();
 for (const id in Store.s.imgs || {}) if (WORKS[id] && !WORKS[id].img) WORKS[id].img = Store.s.imgs[id];
