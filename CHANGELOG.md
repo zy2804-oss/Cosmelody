@@ -7,6 +7,7 @@ Newest first. Each entry says what changed and why.
 - **Every category is looked up now, not only songs.** Films, series, games, albums, books and people get their facts from Wikidata. Songs also get their arranger, label and whether they are a cover, from MusicBrainz. Before, Look up again did nothing for anything but a song.
 - **Facts name their source**, and an uncertain match gives no facts.
 - **One person is one star.** The same person under another spelling is noticed, and the user decides.
+- **Songs in Chinese, Japanese and Korean find their credits.** Apple says Faye Wong where MusicBrainz says 王菲, and 红豆 is also written 紅豆. The singer is now looked up by every name they have.
 - **Portraits in search results.** People in the app's own shelf now get a picture while searching, not only after they are opened. BIGBANG no longer shows the Norwegian band of the same name.
 - **My edition**: the user can choose the edition of a book they read, with its cover.
 - **Director and writer are separate** when they are different people. The app used to say that every director also wrote the film.

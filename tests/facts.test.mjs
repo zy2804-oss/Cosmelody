@@ -23,6 +23,9 @@ function app(saved) {
     if (a.get('action') === 'wbsearchentities') return Response.json({search:Object.values(WORLD).filter(e => e.labels.en.value === a.get('search')).map(e => ({id:e.id}))});
     if (a.get('action') === 'wbgetentities') return Response.json({entities:Object.fromEntries(a.get('ids').split('|').map(q => [q,WORLD[q]]))});
     if (u.pathname.endsWith('/editions.json')) return Response.json({entries:[{title:'A book',publishers:['Vintage'],publish_date:'May 2000',languages:[{key:'/languages/eng'}],covers:[12]},{title:'No cover'}]});
+    if (u.pathname === '/ws/2/artist/') return Response.json({artists:[{id:'A1',name:'王菲',aliases:[{name:'Faye Wong'}]}]});
+    if (u.pathname === '/ws/2/recording/') return Response.json({recordings:a.get('query').includes('arid:A1') ? [{id:'R1',title:'红豆','first-release-date':'1998-10-08'},{id:'R2',title:'红豆曲','first-release-date':'1990'}] : []});
+    if (u.pathname === '/ws/2/recording/R1') return Response.json({'artist-credit':[{name:'王菲',artist:{name:'王菲'}}],relations:[{type:'producer',artist:{name:'王菲'}},{type:'performance',work:{relations:[{type:'lyricist',artist:{name:'林夕'}}]}}]});
     return new Response('no',{status:404});
   };
   const scope = vm.createContext({window:{},Intl,URL,AbortController,setTimeout,clearTimeout,fetch,addEventListener(){},location:new URL('https://example.org/'),
@@ -68,6 +71,13 @@ test('a portrait belongs to the right person, or there is none', async () => {
   WORLD.Q7.claims.P18 = [{rank:'normal',mainsnak:{datavalue:{value:'Wang Fei.jpg'}}}];
   assert.equal(await Facts.portrait(who('Wang Fei','Singer')),'https://commons.wikimedia.org/wiki/Special:FilePath/Wang%20Fei.jpg?width=500');
   assert.equal(await Facts.portrait(who('Wang Fei','Novelist')),'');
+});
+test('a Chinese song is found under its singer’s other name and in either script, and its people keep one name', async () => {
+  const {Facts} = app(), w = {id:'i1',title:'紅豆',by:'Faye Wong',year:'',kind:'Song',cat:'Music',genre:[],tags:[],more:{}};
+  Facts.learn(w,await Facts.fill(w));
+  assert.equal(w.year,'1998');
+  assert.equal(w.more.Producer,'Faye Wong');
+  assert.equal(w.more.Lyrics,'Lin Xi 林夕');
 });
 test('personal stars and things added by hand are never looked up', async () => {
   const {Facts,Store,calls} = app();

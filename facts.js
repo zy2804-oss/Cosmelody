@@ -93,6 +93,8 @@ const Facts = (() => {
 
   /* ---------------------------------------------------------------- one person, one star */
   const called = w => { const han = /[㐀-鿿぀-ヿ가-힣]+/g, t = [w.title,w.aka || ''].join(' '); return new Set([w.title,w.title.replace(han,''),w.aka || '',(w.more || {})['Also known as'] || '',...(t.match(han) || [])].map(norm).filter(x => x.length > 1)); };
+  /* 林夕 in a catalogue is Lin Xi 林夕 here: a name that is known keeps the form it has */
+  const spoken = name => { const n = norm(name), o = Object.values({...WORKS,...Store.s.custom}).find(x => x.kind === 'Person' && !x.made && called(x).has(n)); return o ? o.title : name; };
   /* the star that is already this person. "sure" when the identity is the same, otherwise the visitor is asked */
   function twin(w,known = []) {
     if (w.kind !== 'Person') return null; const mine = called(w); known.forEach(n => mine.add(norm(n)));
@@ -125,7 +127,8 @@ const Facts = (() => {
   /* what was there stays: it was chosen by hand, or checked before */
   function learn(w,f) {
     if (!f) return false; const S = Store.s, before = Object.keys(w.more || {}).length;
-    const add = {...f.more}; if ((w.more || {})['Director, writer']) { delete add.Director; delete add.Writer; }
+    const add = {...f.more}; for (const k in add) if (k in Mind.ROLES || k === 'Cast') add[k] = [...new Set(Mind.split(add[k]).map(spoken))].join(', ');
+    if ((w.more || {})['Director, writer']) { delete add.Director; delete add.Writer; }
     const fresh = Object.keys(add).filter(k => !(w.more || {})[k]); w.more = {...add,...w.more};
     /* a first release can only move back in time */
     if (f.year && (!w.year || (w.kind === 'Song' && f.year < w.year))) { w.year = f.year; if (w.publicRef) w.publicRef = {...w.publicRef,year:f.year}; }
