@@ -9,7 +9,7 @@ const project = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const assets = new Set([
   'index.html', 'style.css', 'artwork/catalog.js', 'data.js', 'library.js', 'films.js',
   'store.js', 'mind.js', 'clues.js', 'sky.js', 'motion.js', 'cat.js', 'connections.js',
-  'case-study.js', 'script.js', 'api-client.js', 'patterns.js', 'ranking.js', 'guide.js', 'guide.css', 'facts.js', 'music.js', 'han.js', 'lyrics.js', 'signals.js'
+  'case-study.js', 'script.js', 'api-client.js', 'patterns.js', 'ranking.js', 'guide.js', 'guide.css', 'facts.js', 'music.js', 'han.js', 'lyrics.js', 'signals.js', 'effects.js'
 ]);
 const types = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

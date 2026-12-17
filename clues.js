@@ -33,11 +33,28 @@ const Clues = (() => {
   const apply = (c,e) => { const why = {...c.why}; ((e && e.drop) || []).forEach(i => delete why[i]); ((e && e.add) || []).forEach(i => Store.has(i) && (why[i] = why[i] || {mine:true})); const ids = Object.keys(why); return {...c,title:(e && e.title) || c.title,why,ids,line:c.say || line[c.type](word(ids.length)),found:c}; };
   /* five or more, not let go, no two saying the same thing. One that was corrected by hand stays, whatever happens to the count */
   function ready() {
-    const S = Store.s, out = [], mine = c => Object.values(c.why).filter(e => e.quote).length; const list = all().map(c => ({...c,n:Object.keys(c.why).length,own:!!edited(c.id)})).filter(c => c.n && !S.letgo.includes(c.id) && (c.own || c.n >= LEAST && !taken(c.title)));
+    const S = Store.s, out = [], mine = c => Object.values(c.why).filter(e => e.quote).length, away = new Set(hidden().map(h => norm(h.title))), found = all(), back = S.brought || {};
+    /* one that was brought back keeps its stars, also when nobody would gather them today */
+    for (const id in back) { const c = found.find(x => x.id === id) || found[found.push({id,type:back[id].type,title:back[id].title,say:back[id].say,why:{}})-1]; for (const i of back[id].ids) if (Store.has(i) && !c.why[i]) c.why[i] = {kept:true}; }
+    const list = found.map(c => ({...c,n:Object.keys(c.why).length,own:!!edited(c.id) || !!back[c.id]})).filter(c => c.n && !S.letgo.includes(c.id) && (c.own || c.n >= LEAST && !taken(c.title) && !away.has(norm(c.title))));
     list.sort((a,b) => b.own-a.own || mine(b)/b.n-mine(a)/a.n || b.n-a.n); for (const c of list) { const same = !c.own && out.some(o => { const n = Object.keys(c.why).filter(i => o.why[i]).length; return n/Math.min(c.n,o.n) >= .8; }); if (!same) out.push(c); }
-    return out.slice(0,8).map(c => apply(c,edited(c.id))).filter(c => c.ids.length > 1);
+    return out.slice(0,Math.max(8,out.filter(c => c.own).length)).map(c => apply(c,edited(c.id))).filter(c => c.ids.length > 1 || (back[c.id] && c.ids.length));
   }
-  const because = e => !e ? '' : e.quote ? 'You wrote “' + e.quote + '”' : e.mine ? 'Added by me' : e.say;
+
+  /* ---- put out of sight, and brought back. Only the collection is hidden: its stars, notes and links are not touched.
+     What is kept is its name, its kind and which stars were in it. Never a note, so a reason is read again when it comes back. */
+  function hidden() {
+    const S = Store.s, kept = S.hidden || {}; let found; const old = id => { found = found || all(); const c = found.find(x => x.id === id), d = /^time-(\d{3}0)$/.exec(id); return c ? {title:c.title,type:c.type,say:c.say,ids:Object.keys(c.why)} : d ? {title:'The ' + d[1] + 's',type:'Time',ids:[]} : null; };
+    return S.letgo.map(id => { const h = kept[id] || old(id); if (!h) return null; const e = edited(id) || {}, drop = e.drop || [], ids = [...new Set([...h.ids,...(e.add || [])])].filter(i => !drop.includes(i) && Store.has(i)); return {id,title:e.title || h.title,type:h.type,say:h.say,found:h.title,all:h.ids,ids}; }).filter(Boolean);
+  }
+  /* each of these says whether it could be saved. When it could not, everything is as it was */
+  function change(id,work) {
+    const S = Store.s, was = {letgo:[...S.letgo],hidden:(S.hidden || {})[id],brought:(S.brought || {})[id]}, put = (k,v) => { const all = S[k] = S[k] || {}; if (v) all[id] = v; else delete all[id]; }, undo = () => { if (!was.letgo.includes(id)) S.letgo = S.letgo.filter(x => x !== id); else if (!S.letgo.includes(id)) S.letgo.push(id); put('hidden',was.hidden); put('brought',was.brought); };
+    work(S,put); if (Store.write()) return {ok:true,undo:() => { undo(); return Store.write(); }}; undo(); return {ok:false,undo:() => true};
+  }
+  const hide = id => { const c = ready().find(x => x.id === id); return !c ? {ok:false} : change(id,(S,put) => { if (!S.letgo.includes(id)) S.letgo.push(id); put('hidden',{title:c.found.title,type:c.type,say:c.say,ids:Object.keys(c.found.why)}); }); };
+  const restore = id => { const h = hidden().find(x => x.id === id); if (!h || !h.ids.length) return {ok:false,empty:!!h}; return change(id,(S,put) => { S.letgo = S.letgo.filter(x => x !== id); put('hidden',null); put('brought',{title:h.found,type:h.type,say:h.say,ids:h.all}); }); };
+  const because = e => !e ? '' : e.quote ? 'You wrote “' + e.quote + '”' : e.mine ? 'Added by me' : e.kept ? 'It was here before' : e.say;
   const edit = (id,e) => { const all = Store.s.edits = Store.s.edits || {}; if (e.title || e.drop.length || e.add.length) all[id] = {title:e.title,drop:[...e.drop],add:[...e.add]}; else delete all[id]; Store.save(); };
-  return {ready,because,edit,edited,apply,LEAST,taken};
+  return {ready,hidden,hide,restore,because,edit,edited,apply,LEAST,taken};
 })();

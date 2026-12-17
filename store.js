@@ -24,7 +24,7 @@ const Store = (() => {
   const seed = () => {
     const order = 'anti woods sunset dream smoke chung grrl nine after cactus june faye under beijing crystal happy a24 dalian'.split(' '), stars = {};
     for (const id in SEED.stars) { const [x,y,z,note] = SEED.stars[id]; stars[id] = {...blank(),p:[x,y,z],note,at:1000 - order.indexOf(id)}; }
-    return {v:2,stars,links:SEED.links.map(l => [...l]),later:SEED.later.map(id => ({id,from:'dream'})),passed:[],kept:[],letgo:[],custom:{},mix:65};
+    return {v:2,stars,links:SEED.links.map(l => [...l]),later:SEED.later.map(id => ({id,from:'dream'})),passed:[],kept:[],letgo:[],hidden:{},brought:{},custom:{},mix:65};
   };
   let S, can = true;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { can = false; }

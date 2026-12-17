@@ -16,7 +16,7 @@ const Sky = (() => {
   };
   const cam = {yaw:2.72,pitch:.2,cx:.5,cy:.5,r:200,a:0,zoom:1,hold:0}, S = {place:'home',focus:null,lock:false,cat:null,peek:null,hover:null,hot:null,threads:null,paused:false,zoom:1,cover:null,hide:null,lit:.2,scroll:0};
   let from = null, t = 1, dur = 1200, dive = 0, goal = null, spin = 0, calm = 0, wake = 0, time = 0, intro = 0, introDone = false, drag = null, thin = 1, cost = 6, lab = 0, mix = 0, catMix = 0, glow = .2, draw1 = 0;
-  const say = {l:null,o:0,to:0}; let owners = [], nearStar = null, nearLine = null; let beat = .016;
+  let owners = [], nearStar = null, nearLine = null; let beat = .016;
   const mouse = {x:-999,y:-999,tx:-999,ty:-999,on:false,n:0};
   let nodes = new Map(), links = [], ghosts = [], draft = null, seen = [], paths = [], hooks = [], tag = null, tagFor = null, tagSpot = 0, tagSet = false, tagBox = null;
   const labels = new Map(), grow = {}, pics = {};
@@ -78,12 +78,14 @@ const Sky = (() => {
   /* ---- moving the camera */
   function go(place,o = {}) {
     if (place === 'cat' && S.place === 'cat') {
+      hushLine();
       S.cat = o.cat;
       S.peek = S.hover = null;
       spin = 0;
       goal = null;
       return;
     }
+    hushLine();
     const previewed = S.focus && !Store.has(S.focus);
     const now = PLACES[place]();
     from = {cx:cam.cx,cy:cam.cy,r:cam.r,a:cam.a}; S.place = place; t = still.matches || o.cut ? 1 : 0; dur = o.dur || 1200; dive = o.dive || 0; if (t) Object.assign(cam,now);
@@ -104,7 +106,7 @@ const Sky = (() => {
   /* suggestions sit outside the sphere: not hers yet */
   function offer(list,{compact = false} = {}) {
     const p = at(S.focus); if (!p) return; const [yw,pt] = facing(p), co = Math.cos(yw), sy = Math.sin(yw), cp = Math.cos(pt), sp = Math.sin(pt);
-    const spots = narrow() ? [[-1.25,-.55],[0,1.05],[1.2,-.35]] : compact ? [[-1.4,-.25],[0,.25],[1.4,-.25]] : [[-1.62,.18],[0,.98],[1.62,.18]];
+    const spots = narrow() ? [[-1.25,-.55],[0,1.05],[1.2,-.35]] : compact ? [[-1.4,-.25],[0,.25],[1.4,-.25]] : [[-1.62,.18],[0,H < 820 ? .76 : .98],[1.62,.18]]; /* on a low window the third one stays above the cards */
     ghosts = ghosts.filter(g => !nodes.has(g.id)); ghosts.forEach(g => g.gone = !list.some(l => l.id === g.id));
     list.slice(0,spots.length).forEach((l,i) => { if (ghosts.some(g => g.id === l.id)) return; const [X,Y] = spots[i], Dp = -.5, Z = Dp*cp-Y*sp, y = Y*cp+Dp*sp; ghosts.push({id:l.id,name:Store.work(l.id).title,via:l.via.map(v => ({id:v,t:Store.work(v).title})),side:X,w:[X*co-Z*sy,y,X*sy+Z*co],app:0,wait:.45+.16*i,g:0}); });
   }
@@ -112,17 +114,30 @@ const Sky = (() => {
   /* ---- pointer */
   const hit = (x,y) => seen.filter(p => (S.cat ? p.ap > 0 : p.o > .2) && Math.hypot(p.X-x,p.Y-y) < Math.max(24,(p.half || 0))).sort((a,b) => Math.hypot(a.X-x,a.Y-y)-Math.hypot(b.X-x,b.Y-y))[0];
   let hold; const api = {};
-  cv.addEventListener('pointerdown',e => { if (cam.a < .5) return; drag = {x:e.clientX,y:e.clientY,moved:false}; goal = null; try { cv.setPointerCapture(e.pointerId); } catch {} const s = hit(e.clientX,e.clientY); if (s && !S.lock && api.onhold) hold = setTimeout(() => { if (drag && !drag.moved) { drag.moved = true; api.onhold(s.id); } },560); });
+  /* Why two stars are linked is never written on the map. The map only says which line is meant, once, when the pointer has
+     come to rest on it or the line is tapped. The page shows the words in one fixed place, where they stay still. */
+  let restAt = 0, told = null, pin = null;
+  const lineAt = (x,y,reach) => { let best = null, low = reach; for (const l of links) if (!l.gone && l.pts) for (const p of l.pts) { const d = Math.hypot(p[0]-x,p[1]-y); if (d < low) { low = d; best = l; } } return best; };
+  const open = () => (S.place === 'home' || S.place === 'cat') && !S.focus && cam.a > .9;
+  function tell(l,x = 0,y = 0,fixed = false) { const next = l ? {id:l.key,a:l.a,b:l.b,k:l.k,why:l.why} : null; pin = next && {x,y,fixed}; if ((next && next.id) === (told && told.id)) return; told = next; api.online && api.online(next); }
+  const hushLine = () => { clearTimeout(restAt); restAt = 0; if (told) tell(null); };
+  cv.addEventListener('pointerdown',e => { if (cam.a < .5) return; clearTimeout(restAt); drag = {x:e.clientX,y:e.clientY,moved:false}; goal = null; try { cv.setPointerCapture(e.pointerId); } catch {} const s = hit(e.clientX,e.clientY); if (s && !S.lock && api.onhold) hold = setTimeout(() => { if (drag && !drag.moved) { drag.moved = true; api.onhold(s.id); } },560); });
   addEventListener('pointermove',e => { mouse.tx = e.clientX; mouse.ty = e.clientY; mouse.on = e.pointerType !== 'touch' && cam.a > .5; });
   document.addEventListener('pointerleave',() => mouse.on = false);
   cv.addEventListener('pointermove',e => {
-    if (!drag) { const s = hit(e.clientX,e.clientY); S.hover = s ? s.id : null; cv.style.cursor = s ? 'pointer' : 'grab'; return; }
+    if (!drag) {
+      const s = hit(e.clientX,e.clientY); S.hover = s ? s.id : null; cv.style.cursor = s ? 'pointer' : 'grab';
+      if (e.pointerType === 'touch' || (pin && (pin.fixed || Math.hypot(e.clientX-pin.x,e.clientY-pin.y) < 14))) return;
+      clearTimeout(restAt); const x = e.clientX, y = e.clientY;
+      /* passing over lines says nothing. Words that are up stay until the pointer rests somewhere else */
+      restAt = setTimeout(() => { if (!drag && open()) tell(s ? null : lineAt(x,y,22),x,y); },240); return;
+    }
     const x = e.clientX-drag.x, y = e.clientY-drag.y; if (!drag.moved && Math.hypot(x,y) < 6) return;
-    drag.moved = true; S.hover = null; clearTimeout(hold); cam.yaw += x*.005; cam.pitch = Math.max(-1.3,Math.min(1.3,cam.pitch+y*.005)); spin = x*.005; drag.x = e.clientX; drag.y = e.clientY; calm = 1.2; cv.style.cursor = 'grabbing';
+    if (!drag.moved) hushLine(); drag.moved = true; S.hover = null; clearTimeout(hold); cam.yaw += x*.005; cam.pitch = Math.max(-1.3,Math.min(1.3,cam.pitch+y*.005)); spin = x*.005; drag.x = e.clientX; drag.y = e.clientY; calm = 1.2; cv.style.cursor = 'grabbing';
   });
-  const up = e => { clearTimeout(hold); if (!drag) return; if (!drag.moved && e.type === 'pointerup') { const s = hit(drag.x,drag.y); api.ontap && api.ontap(s ? s.id : null); } else if (S.focus && S.lock && !S.placed) { spin = 0; turn(at(S.focus)); } drag = null; cv.style.cursor = 'grab'; };
-  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('pointerleave',() => { S.hover = null; });
-  cv.addEventListener('wheel',e => { if (S.place !== 'home' && S.place !== 'cat') return; e.preventDefault(); api.zoom(S.zoom*Math.exp(-e.deltaY*.0012)); api.onzoom && api.onzoom(S.zoom); },{passive:false});
+  const up = e => { clearTimeout(hold); if (!drag) return; if (!drag.moved && e.type === 'pointerup') { const s = hit(drag.x,drag.y), l = !s && !S.peek && open() ? lineAt(drag.x,drag.y,e.pointerType === 'touch' ? 24 : 16) : null; if (l) tell(told && told.id === l.key && pin.fixed ? null : l,drag.x,drag.y,true); else hushLine(); if (!l) api.ontap && api.ontap(s ? s.id : null); } else if (S.focus && S.lock && !S.placed) { spin = 0; turn(at(S.focus)); } drag = null; cv.style.cursor = 'grab'; };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('pointerleave',() => { S.hover = null; if (!pin || !pin.fixed) hushLine(); });
+  cv.addEventListener('wheel',e => { if (S.place !== 'home' && S.place !== 'cat') return; e.preventDefault(); hushLine(); api.zoom(S.zoom*Math.exp(-e.deltaY*.0012)); api.onzoom && api.onzoom(S.zoom); },{passive:false});
 
   /* ---- time */
   function step(dt) {
@@ -218,7 +233,7 @@ const Sky = (() => {
       if (hot) o *= hot.has(l.a) && hot.has(l.b) ? 1.2 : 1-.7*mix;
       if (anchor && (l.a === anchor || l.b === anchor)) o = focusStyle.active;
       o = fade(l,'opacity',o);
-      const [a,m,b,L] = pts.ends, ta = M.get(flip ? l.b : l.a).tint, tb = M.get(flip ? l.a : l.b).tint, z = l.near || 0, ink = c.createLinearGradient(a[0],a[1],b[0],b[1]); ink.addColorStop(0,`rgba(${ta},.95)`); ink.addColorStop(.5,'rgba(226,236,236,'+(.42+.5*z)+')'); ink.addColorStop(1,`rgba(${tb},.95)`); c.strokeStyle = ink;
+      const [a,m,b,L] = pts.ends, ta = M.get(flip ? l.b : l.a).tint, tb = M.get(flip ? l.a : l.b).tint, z = l.near || 0, ink = c.createLinearGradient(a[0],a[1],b[0],b[1]); ink.addColorStop(0,`rgba(${ta},.95)`); ink.addColorStop(.5,`rgba(${l.k === 'mine' ? '232,210,166' : l.k === 'guess' ? '196,184,232' : '222,234,238'},${.42+.5*z})`); ink.addColorStop(1,`rgba(${tb},.95)`); c.strokeStyle = ink;
       if (l.k === 'guess') { c.setLineDash([.1,7]); c.lineWidth = 1.5+z; c.globalAlpha = Math.min(1,o*.7+z*.5); trace(pts,g); c.setLineDash([]); }
       else { const own = l.k === 'mine'; c.lineWidth = (own ? 1.3 : .8)+.6*z + (anchor && (l.a === anchor || l.b === anchor) ? .65 : 0); c.globalAlpha = Math.min(1,o*(own ? .95 : .62)+z*.45); trace(pts,g); }
       if (l.k === 'mine' && g === 1 && !still.matches) { const u = (time*.07+(l.a.length*.37+l.b.length*.21))%1, p = pts[Math.floor(u*26)], p2 = pts[Math.min(26,Math.floor(u*26)+1)], e = u*26%1, x = p[0]+(p2[0]-p[0])*e, y = p[1]+(p2[1]-p[1])*e; c.globalAlpha = Math.min(1,o*1.3)*Math.sin(Math.PI*u); c.fillStyle = '#fff'; c.beginPath(); c.arc(x,y,1.25,0,7); c.fill(); }
@@ -300,21 +315,18 @@ const Sky = (() => {
     for (const q of paths) for (const p of q) if (p[2] < .25) soft.push([p[0]-2,p[1]-2,p[0]+2,p[1]+2]);
     const wide = S.place === 'star' && !narrow() ? W*.47 : W, text = (str,x,y,o,col) => { c.globalAlpha = o; c.fillStyle = col; c.fillText(str,x,y); };
     for (const s of [...seen].sort((a,b) => b.priority-a.priority||b.n*2+(DEG[b.id] || 0)*.2-a.n*2-(DEG[a.id] || 0)*.2)) {
-      const hov = s.id === S.hover, link = f && S.lock && S.place === 'star' ? links.find(l => !l.gone && ((l.a === f && l.b === s.id) || (l.b === f && l.a === s.id))) : null, why = link && !S.placed ? (link.k === 'guess' ? 'Suggested' : (!link.why || link.why.length > 30) ? (link.k === 'mine' ? 'My memory' : 'Fact') : link.why) : '';
+      const hov = s.id === S.hover;
       if (s.id === f && !S.placed) continue; let o = hov ? 1 : f ? (s.id === f || kin.has(s.id) || S.through.has(s.id) ? (S.place === 'explore' && !S.through.has(s.id) ? .55 : 1) : 0) : hot ? (hot.has(s.id) ? 1 : 0) : S.cat ? (s.cat === S.cat ? .78+.22*s.n : focusStyle.label) : Math.max(0,Math.min(.72,(s.n-.5)*2.6)); if (s.highlighted) o = 1;
       o = fade(nodes.get(s.id),'labelOpacity',o) * Math.min(1,s.ap);
       if (o < .04) continue;
-      const calm1 = !f && !hot && !S.cat && !hov && !s.highlighted, e = Math.max(16,(s.spread || 0)*.8+9), e2 = e+8; if ('letterSpacing' in c) c.letterSpacing = calm1 ? '.3px' : '0px'; c.font = (s.id === f ? '500 ' : '400 ')+(calm1 ? '12.5px ' : '15px ') + FONT; const w = Math.max(c.measureText(s.name).width,why ? c.measureText(why).width : 0), h = why ? 40 : 18, y1 = why ? 32 : 24, cl = x => S.lock ? Math.max(16,Math.min(wide-16-w,x)) : x;
-      const spots = why ? [[cl(s.X-w/2),s.Y+y1],[cl(s.X-w/2),s.Y-y1],[s.X+16,s.Y],[s.X-16-w,s.Y],[cl(s.X-8),s.Y-y1],[cl(s.X-8),s.Y+y1],[cl(s.X+8-w),s.Y-y1],[cl(s.X+8-w),s.Y+y1]] : s.half ? [[s.X-w/2,s.Y+s.half+16],[s.X+s.half+12,s.Y],[s.X-s.half-12-w,s.Y],[s.X-w/2,s.Y-s.half-16]] : [[s.X-w/2,s.Y+e2],[s.X-w/2,s.Y-e2],[s.X+e,s.Y],[s.X-e-w,s.Y],[s.X+e*.7,s.Y+e2*.8],[s.X-e*.7-w,s.Y+e2*.8],[s.X+e*.7,s.Y-e2*.8],[s.X-e*.7-w,s.Y-e2*.8]];
-      const L = labels.get(s.id) || {i:-1,o:0}, order = [...spots.keys()]; if (L.i >= 0 && L.n === spots.length) order.unshift(L.i); let got = -1, box;
+      const calm1 = !f && !hot && !S.cat && !hov && !s.highlighted, e = Math.max(16,(s.spread || 0)*.8+9), e2 = e+8; if ('letterSpacing' in c) c.letterSpacing = calm1 ? '.3px' : '0px'; c.font = (s.id === f ? '500 ' : '400 ')+(calm1 ? '12.5px ' : '15px ') + FONT; const w = c.measureText(s.name).width, h = 18, cl = x => S.lock ? Math.max(16,Math.min(wide-16-w,x)) : x;
+      const spots = S.lock && S.place === 'star' ? [[cl(s.X-w/2),s.Y+24],[cl(s.X-w/2),s.Y-24],[s.X+16,s.Y],[s.X-16-w,s.Y]] : s.half ? [[s.X-w/2,s.Y+s.half+16],[s.X+s.half+12,s.Y],[s.X-s.half-12-w,s.Y],[s.X-w/2,s.Y-s.half-16]] : [[s.X-w/2,s.Y+e2],[s.X-w/2,s.Y-e2],[s.X+e,s.Y],[s.X-e-w,s.Y],[s.X+e*.7,s.Y+e2*.8],[s.X-e*.7-w,s.Y+e2*.8],[s.X+e*.7,s.Y-e2*.8],[s.X-e*.7-w,s.Y-e2*.8]];
+      const L = labels.get(s.id) || {i:-1,o:0}, order = [...spots.keys()]; if (L.i >= 0 && L.i < spots.length && L.n === spots.length) order.unshift(L.i); let got = -1, box;
       for (const strict of [true,false]) { if (got >= 0 || (!strict && !s.highlighted && !(kin && kin.has(s.id)) && !s.half && !(hot && hot.has(s.id)))) break; for (const i of order) { const [x,y] = spots[i], b = [x-4,y-h/2,x+w+4,y+h/2]; if (b[0] < 12 || b[2] > wide-12 || b[1] < 70 || (strict ? boxes.concat(soft) : boxes).some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; got = i; box = b; break; } }
       if (got >= 0 && got !== L.i) { if (L.o > .3 && L.i >= 0 && L.n === spots.length) got = -1; else L.i = got; } L.n = spots.length; L.o += ((got >= 0 ? 1 : 0)-L.o)*(still.matches ? 1 : .16); labels.set(s.id,L); alive.add(s.id); if (L.i < 0 || L.i >= spots.length || L.o < .03) continue; if (box) boxes.push(box);
-      const [x,y] = spots[L.i]; text(s.name,x,why ? y-10 : y,o*L.o*lab,'#eef4f2'); if (why) text(why,x,y+11,o*L.o*lab,'#A2ADAB');
+      const [x,y] = spots[L.i]; text(s.name,x,y,o*L.o*lab,'#eef4f2');
     }
     if ('letterSpacing' in c) c.letterSpacing = '0px';
-    /* a line touched by the pointer says why it is there */
-    const told = !f && !hot && !S.hover && !drag && mouse.n > .5 ? links.filter(l => !l.gone && l.pts && l.near > .55).sort((a,b) => b.near-a.near)[0] : null; if (told !== say.l) { if (say.o < .05) say.l = told; say.to = 0; } else say.to = told ? 1 : 0; say.o += (say.to-say.o)*(still.matches ? 1 : .14);
-    if (say.l && say.l.pts && say.o > .03) { const l = say.l, q = l.pts[Math.max(5,Math.min(21,l.at))], kind = l.k === 'mine' ? 'My memory' : l.k === 'guess' ? 'Suggested' : 'Fact'; c.font = '400 15px ' + FONT; const w = Math.max(c.measureText(l.why).width,60), right = q[0] >= mouse.x, x = Math.max(16,Math.min(W-16-w,right ? q[0]+30 : q[0]-30-w)), y = Math.max(90,Math.min(H-120,q[1])); text(l.why,x,y-9,say.o,'#f3f8f6'); c.font = '400 12.5px ' + FONT; text(kind,x,y+11,say.o,'#A2ADAB'); }
     for (const id of labels.keys()) if (!alive.has(id)) labels.delete(id);
     for (const g of ghosts) { if (!g.pts) continue; const k = Math.max(0,(g.app-.75)*4)*g.o; c.font = '500 15px ' + FONT; const w = c.measureText(g.name).width, x = Math.max(14,Math.min(W-14-w,g.X-w/2)); text(g.name,g.side ? x : g.X+16,g.side ? g.Y+26 : g.Y,k,'#eef4f2');
       c.font = '400 13px ' + FONT; g.knots.forEach((v,i) => { const q = g.pts[v.at], vw = c.measureText(v.t).width; if (!narrow()) text(v.t,g.side ? q[0]-vw/2 : q[0]+12,g.side ? q[1]-16-(i%2)*2 : q[1],k,'#A2ADAB'); }); }
@@ -324,7 +336,7 @@ const Sky = (() => {
   const size = () => { W = innerWidth; H = innerHeight; D = Math.min(2,devicePixelRatio || 1); }; addEventListener('resize',size); size();
   let last = 0; function loop(ms) { requestAnimationFrame(loop); if (document.hidden) { last = ms; return; } const dt = Math.min(.05,(ms-last)/1000 || .016); last = ms; step(dt); const a = performance.now(); draw(); if (cam.a > .5) { cost = cost*.92+(performance.now()-a)*.08; thin = cost > 9 ? Math.min(4,thin+.04) : cost < 6 ? Math.max(1,thin-.01) : thin; } [...hooks].forEach(h => h(dt)); }
   return Object.assign(api,{
-    S,cam,sync,go,offer,turn:id => turn(at(id)),still,ramp,narrow,hooks,
+    S,cam,sync,go,offer,hushLine,lineAt,turn:id => turn(at(id)),still,ramp,narrow,hooks,
     start() { Object.assign(cam,PLACES[S.place]()); t = 1; if (goal) { cam.yaw = goal[0]; cam.pitch = goal[1]; } requestAnimationFrame(loop); },
     zoom(z) { S.zoom = Math.max(.6,Math.min(2.2,z)); },
     home() { goal = [2.72+Math.round((cam.yaw-2.72)/6.28318)*6.28318,.2]; S.zoom = 1; },

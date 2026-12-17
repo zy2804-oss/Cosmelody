@@ -123,9 +123,9 @@ const Browse = (() => {
     return `<a class="u" href="#star-${esc(id)}">Open</a><a class="u" href="#explore-${esc(id)}">Explore</a>${Store.has(id) ? '<span class="m">In my universe</span>' : `<button data-case-save="${esc(id)}">Add to my universe</button>`}`;
   }
   function bind(root) { root.querySelectorAll('[data-case-save]').forEach(b => b.onclick = () => keep(b.dataset.caseSave)); }
-  function relation(row) {
-    const w = Store.work(row.id);
-    return `<article class="way" data-case-target="${esc(row.id)}"><span class="m">${esc(row.head)}</span><h2><a href="#star-${esc(row.id)}">${esc(w.title)}</a></h2><span class="m">${esc([w.kind,Store.by(row.id)].filter(Boolean).join(' · '))}</span><p>${esc(row.say)}</p><div class="case-actions">${actions(row.id)}</div><details class="case-source"><summary>Sources</summary><p>${sources(row.edge.sources)}</p><span class="m">${esc(row.reverse ? 'Reverse of: '+row.edge.label : row.edge.label)}</span></details></article>`;
+  function relation(row,i) {
+    const w = Store.work(row.id), by = w.kind === 'Person' ? w.by : Store.by(row.id);
+    return `<article class="way" data-case-target="${esc(row.id)}"><span class="m place"><b>0${i+1}</b> ${esc(row.head)}</span><h2><a href="#star-${esc(row.id)}">${esc(w.title)}</a></h2>${by ? `<span class="m">${esc(by)}</span>` : ''}<dl>${reasons({head:row.edge.label},w).map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p><span class="m">Why this star?</span>${esc(row.say)}</p><div class="case-actions">${actions(row.id)}</div><details class="case-source"><summary>Sources</summary><p>${sources(row.edge.sources)}</p><span class="m">${esc(row.reverse ? 'Reverse of: '+row.edge.label : row.edge.label)}</span></details></article>`;
   }
   function relations(id) { return CaseStudy.around(id).map(relation).join(''); }
   function connectionList(id) {
@@ -135,11 +135,12 @@ const Browse = (() => {
     const w = Store.work(r.id), [a,b] = shape(w);
     return `<figure class="spot" style="width:${a}px;height:${b}px">${coverImg(r.id,'width:100%;height:100%','cover',w.title)}</figure><div class="side on">${Journey.html(r.id)}<section><div class="row m"><span>${esc(w.kind)}</span><a class="u" href="#explore-${esc(r.id)}" data-tutorial="explore">Explore</a><button data-case-save="${esc(r.id)}">Add to my universe</button></div>${H1(w.title,88,'huge')}<div class="row">${esc(Store.by(r.id))}${Music.links(w).map(l => ext(...l)).join('')}<button class="m" data-mo>Show less</button></div><div class="fold" data-more><div><div class="facts">${Object.entries(w.more || {}).filter(([,v]) => v).map(([k,v]) => `<div><span class="m">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div><p class="m case-description">${esc(w.line)} ${Facts.from(w)}</p></div></div></section>
 
-      <section class="note" aria-label="My note" data-tutorial="note"><div class="ask"><label for="note">${esc((ASK[w.cat] || ASK['Personal Stars'])[0])}</label><span class="m" role="status" data-draft-status></span></div><div class="leaf"><div class="paper"><textarea id="note" aria-label="My note" placeholder="Start with a place, a person or a feeling."></textarea></div></div><p class="m case-description">Your note stays on this device. You can write without adding this star to your universe.</p></section>${connectionList(r.id)}</div>`;
+      <section class="note" aria-label="My Notes" data-tutorial="note"><div class="mod"><label class="h2" for="note">${sign('pen')}My Notes</label><span class="m" role="status" data-draft-status></span></div><div class="leaf"><div class="paper"><textarea id="note" placeholder="Write something about this memory…"></textarea></div></div><p class="m case-description">Your note stays on this device. You can write without adding this star to your universe.</p>${MUSE}</section>${connectionList(r.id)}</div>`;
   }
   function starMount(p,r) {
     bind(p.el); const more = p.el.querySelector('[data-mo]'), fold = p.el.querySelector('[data-more]');
     more.onclick = () => { const shut = fold.classList.toggle('shut'); more.textContent = shut ? 'Show more' : 'Show less'; };
+    muse(p.el,ASK[Store.work(r.id).cat] || ASK['Personal Stars']);
     const ta = p.el.querySelector('#note'), status = p.el.querySelector('[data-draft-status]');
     ta.value = noteOf(r.id); status.textContent = ta.value ? 'Saved' : '';
     ta.oninput = () => { (Store.s.drafts ||= {})[r.id] = {...Store.s.drafts[r.id],note:ta.value,noteAt:Date.now()}; status.textContent = Store.write() ? 'Saved' : 'Kept until you close this page'; };
@@ -154,7 +155,7 @@ const Browse = (() => {
   }
   function exploreHTML(r) {
     const rows = CaseStudy.around(r.id), first = rows.slice(0,3), rest = rows.slice(3);
-    return `<section class="ways case-ways on" data-case-node="${esc(CaseStudy.key(r.id))}">${Journey.html(r.id)}<div class="row"><h1 class="case-heading">${esc(T(r.id))}</h1><span class="m">${plural(rows.length,'connection')}</span></div>${CaseStudy.key(r.id) === 'song' ? '<p class="case-tagline">Start with a song. See where it takes you.</p>' : ''}<div class="three">${first.map(relation).join('')}</div>${rest.length ? `<details data-case-more class="case-more"><summary>More connections (${rest.length})</summary><div class="three">${rest.map(relation).join('')}</div></details>` : ''}</section>`;
+    return `<section class="ways case-ways on" data-case-node="${esc(CaseStudy.key(r.id))}">${Journey.html(r.id)}<div class="row"><h1 class="case-heading">${esc(T(r.id))}</h1><span class="m">${plural(rows.length,'connection')}</span></div>${CaseStudy.key(r.id) === 'song' ? '<p class="case-tagline">Start with a song. See where it takes you.</p>' : ''}<div class="three">${first.map(relation).join('')}</div>${rest.length ? `<details data-case-more class="case-more"><summary>More connections (${rest.length})</summary><div class="three">${rest.map((r,i) => relation(r,i+3)).join('')}</div></details>` : ''}</section>`;
   }
   function exploreMount(p,r) {
     bind(p.el);
