@@ -4,7 +4,7 @@ Newest first. Each entry says what changed and why.
 
 ## Cosmelody, and one name for one thing, 17 December 2026
 
-- **The app is called Cosmelody**, at the top left and in the browser tab. My Universe stays as the name of the map, which belongs to the person who fills it.
+- **The app is called Cosmelody**, at the top left and in the browser tab. Its name is drawn: the first o is a ball of stars joined by lines (`artwork/cosmelody-mark.svg` is the tab icon). My Universe stays as the name of the map, which belongs to the person who fills it.
 
 - **The same idea has the same name on every page** (`names.js`). Films & TV is the category, Film and TV Series are the kinds, Drama is only a genre. The person who wrote the music is the Composer in the details and in Explore. Stars are connected, never linked. Hide collection, Hidden collections and Restore now belong together. What is stored has not changed.
 - **The Love Story example is off the first page**, with its star. Its data and pages stay, and one setting brings it back.

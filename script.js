@@ -617,4 +617,4 @@ Sky.onhold = id => { if (Store.work(id)) go('explore-' + id); };
 addEventListener('hashchange',route);
 addEventListener('keydown',e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; } if (e.defaultPrevented) return; if (e.key === 'Escape') { if ($('[data-relation].on')) Sky.hushLine(); else if (page && page.esc && DJ.playing && cur.view === 'dj') page.esc(); else if ($('#act').dataset.says === 'Close') $('#act').click(); else if (cur.view === 'cat' && Sky.S.peek) page.peek(null); else if (cur.view !== 'home' && viewOf(cur.view) === 'home') go('home'); } page && page.key && page.key(e); });
 let wideWas = Sky.narrow(); addEventListener('resize',() => { if (Sky.narrow() !== wideWas) { wideWas = Sky.narrow(); if (page) { page.leave && page.leave(); remake(); } } });
-refreshTotal(); introDelay = 1500; Sky.sync(true); route(); Sky.start(); introDelay = 120; setTimeout(() => Fx.decode($('.brand')),900); setTimeout(() => Pics.warm(),2500);
+refreshTotal(); introDelay = 1500; Sky.sync(true); route(); Sky.start(); introDelay = 120; setTimeout(() => Pics.warm(),2500);
