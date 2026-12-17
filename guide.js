@@ -2,7 +2,7 @@
    It only looks at the page. It never clicks, adds, searches or changes anything, and it keeps three facts:
    whether the welcome was seen, whether it is turned off, and where it is docked. */
 const Guide = (() => {
-  const DWELL = 500, REST = 3000, BYE = 2800, KEY = 'my-universe-guide-1', GAP = 12;
+  const DWELL = 500, REST = 1500, BYE = 2800, KEY = 'my-universe-guide-1', GAP = 12;
   const TOUCH = matchMedia('(hover: none)');
 
   const WELCOME = 'Hi! Hover a button or my ears for help. Drag me to any screen edge. You can turn me off anytime.';
@@ -74,6 +74,8 @@ const Guide = (() => {
     for (const [where,text] of TIPS) if (el.matches(where)) return typeof text === 'function' ? text(el) : text;
     return null;
   }
+  /* the DJ is the same cat, so the guide is never on that page */
+  const booth = () => on('dj');
   const control = node => node instanceof Element ? node.closest('a, button') : null;
 
   /* ---------------------------------------------------------------- what is remembered */
@@ -103,7 +105,7 @@ const Guide = (() => {
   const ANGLE = {bottom:0, left:90, top:180, right:-90};
   let out = false, open = false, leaving = false, spot = 0, target = null;
   const flat = () => keep.edge === 'top' || keep.edge === 'bottom';
-  const size = () => { const h = innerWidth < 600 ? 128 : 160; return {h, w:Math.round(h*300/382), peek:Math.round(h*.31)}; };
+  const size = () => { const h = innerWidth < 600 ? 102 : 128; return {h, w:Math.round(h*300/382), peek:Math.round(h*.31)}; };
   const length = () => flat() ? innerWidth : innerHeight;
   const clamp = (v,a,b) => Math.max(a,Math.min(Math.max(a,b),v));
   function box(c,depth) {
@@ -163,7 +165,7 @@ const Guide = (() => {
   /* ---------------------------------------------------------------- coming out and going back */
   let rest = 0, wait = 0, holding = new Set(), said = '', by = '';
   const hush = () => { clearTimeout(rest); rest = 0; };
-  /* three seconds after the last thing that kept the cat here */
+  /* a moment (REST) after the last thing that kept the cat here */
   function settle() { hush(); if (!leaving && !holding.size && !drag) rest = setTimeout(tuck,REST); }
   const hold = why => { holding.add(why); hush(); };
   const let_go = why => { if (holding.delete(why) && out) settle(); };
@@ -173,7 +175,7 @@ const Guide = (() => {
     root.classList.remove('open'); stand();
   }
   function tell(text,from,how) {
-    if (leaving || keep.off || drag) return;
+    if (leaving || keep.off || drag || booth()) return;
     const fresh = words.textContent !== text;
     target = from || null; by = how; out = true;
     words.textContent = text;
@@ -223,7 +225,7 @@ const Guide = (() => {
     const el = control(e.target); cancel();
     if (el && el !== help && tipFor(el)) soon(() => tipFor(el) || '',el,'keys');
   });
-  addEventListener('hashchange',() => { cancel(); shownSky = ''; let_go('target'); target = null; });
+  addEventListener('hashchange',() => { cancel(); shownSky = ''; let_go('target'); target = null; visit(); });
   let scrolled = 0; addEventListener('scroll',() => { clearTimeout(scrolled); scrolled = setTimeout(() => { if (!out && !drag) stand(); },260); },{capture:true,passive:true});
   addEventListener('resize',() => { if (drag) return; spot = 0; stand(true); });
 
@@ -314,9 +316,16 @@ const Guide = (() => {
   });
 
   /* ---------------------------------------------------------------- the first visit */
-  root.classList.toggle('off',keep.off); stand(true);
+  function visit() {
+    const at = booth(), was = root.classList.contains('booth');
+    root.classList.toggle('booth',at); help.hidden = at;
+    if (at) { drag = null; holding.clear(); root.classList.remove('held'); tuck(); }
+    else if (was) { stand(true); setTimeout(greet,900); }
+  }
+  function greet() { if (keep.seen || keep.off || out || drag || booth()) return; keep.seen = true; save(); hello('intro'); }
+  root.classList.toggle('off',keep.off); visit(); stand(true);
   /* pages fill in as they load, so the waiting cat looks now and then whether it is in the way */
   setInterval(() => { if (!out && !drag && !keep.off && !document.hidden) stand(); },1200);
-  if (!keep.seen && !keep.off) setTimeout(() => { if (keep.off || out || drag) return; keep.seen = true; save(); hello('intro'); },2200);
+  setTimeout(greet,2200);
   return {tipFor};
 })();

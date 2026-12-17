@@ -81,7 +81,7 @@ In the code, the category is `'Personal Stars'`, the kind is `'Personal star'`, 
 
 ## The guide cat
 
-A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. Three seconds after the last interaction it goes back.
+A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. One and a half seconds after the last interaction it goes back. It is not on the Personal DJ page, where the same cat is the DJ.
 
 - Drag it to any of the four edges. With the keyboard, focus the cat and press Alt and an arrow key. While it waits it steps aside for small controls.
 - On a phone, tap it. Each tap explains the next thing on the page. Buttons still need only one tap.

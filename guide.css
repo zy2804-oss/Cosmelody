@@ -18,5 +18,7 @@
 .bye .gx,.bye .goff{display:none}
 .bye .gsay{padding:15px 18px}
 .off .gcat{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+/* on the Personal DJ page the same cat is already there */
+.booth .gcat,.booth .gsay{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 @media(max-width:899px){#help{margin-right:18px}}
 @media print{#guide{display:none}}
