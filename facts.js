@@ -148,7 +148,9 @@ const Facts = (() => {
     const me = await identify(w,signal).catch(() => null), who = new Map(); let sung = false;
     if (w.kind === 'Person') { if (me) who.set(me.id,w.title); }
     else {
-      if (me) { const l = (w.cat === 'Music' ? ['P162','P676','P86'] : ['P57','P58','P50','P178','P170','P86','P162']).flatMap(p => ids(me,p).slice(0,2)).slice(0,6), L = l.length ? await entities([...new Set(l)],'labels',signal) : {}; for (const q of l) if (L[q]) who.set(q,spoken(said(L[q]))); }
+      if (me) { const l = (w.cat === 'Music' ? ['P162','P676','P86'] : ['P57','P58','P50','P178','P170','P86','P162']).flatMap(p => ids(me,p).slice(0,2)).slice(0,6), L = l.length ? await entities([...new Set(l)],'labels',signal) : {}; for (const q of l) if (L[q]) who.set(q,spoken(said(L[q])));
+        /* most songs lead back to their own singer: the others lead somewhere new */
+        if (w.cat === 'Music') for (const q of ids(me,'P175')) if (who.size > 1) who.delete(q); }
       const names = [...Mind.hands(w).values()].filter(h => ![...who.values()].some(n => norm(n) === norm(h.name))).slice(0,4);
       for (const [h,e] of await Promise.all(names.map(async h => [h,await identify({id:'',title:h.name,by:TRADE[h.roles[0]] || '',kind:'Person'},signal).catch(() => null)]))) if (e) who.set(e.id,spoken(h.name));
       /* a song with no other name to it leads to what else its singer recorded */
@@ -167,7 +169,7 @@ const Facts = (() => {
     for (const q of [...new Set(rows.map(r => r.w))]) {
       const e = works[q], kind = e && kindOf(e); if (!kind || !makers[q].length) continue;
       const mine = rows.filter(r => r.w === q), lead = mine[0].p || 'self', key = lead + kind; if ((count[key] || 0) > 3 || out.length > 19) continue;
-      const title = said(e).replace(/\s*[(（][^()（）]*(歌曲|专辑|專輯|小说|小說|电影|電影|song|album|film|novel)[)）]$/i,''), by = [...new Set(makers[q].map(m => L[m] ? spoken(said(L[m])) : '').filter(Boolean))].join(', '), all = {...WORKS,...Store.s.custom}, aka = new Set(names(e).map(norm)), credit = new Set(makers[q].flatMap(m => L[m] ? names(L[m]) : []).map(norm));
+      const title = said(e).replace(/\s*[(（][^()（）]*(歌曲|专辑|專輯|小说|小說|电影|電影|song|album|film|novel)[)）]$/i,''), by = [...new Set(makers[q].map(m => L[m] ? spoken(said(L[m])) : '').filter(Boolean))].join(', ').replace(/^various artists$/i,'Various artists'), all = {...WORKS,...Store.s.custom}, aka = new Set(names(e).map(norm)), credit = new Set(makers[q].flatMap(m => L[m] ? names(L[m]) : []).map(norm));
       /* something that is here already under any of its names is not new */
       const here = Object.values(all).find(o => o.wd === q || (o.kind === kind && o.id !== id && (aka.has(norm(o.title)) || String(o.aka || '').split(/\s+/).some(x => x.length > 1 && /[㐀-鿿]/.test(x) && aka.has(norm(x)))) && (Mind.split(o.by).some(n => credit.has(norm(n))) || norm(o.by) === norm(by)))), to = here ? here.id : 'd' + q;
       if (to === id) continue;
@@ -181,12 +183,12 @@ const Facts = (() => {
       for (const r of mine) {
         const n = who.get(r.p);
         if (r.r === 'from') tell(w.title + ' is based on it.'); else if (r.r === 'to') tell('It is based on ' + w.title + '.'); else if (r.r === 'P161') tell(me1 + ' is in it.');
-        else if (r.r === 'P178') tell(n + ' made this one too.','Same makers'); else if (r.r === 'P170' && w.kind !== 'Person') tell(n + ' created this one too.','Same makers'); else if (r.r === 'P170') tell(me1 + ' created it.');
+        else if (r.r === 'P178') tell(n + ' made this one too.','Same makers'); else if (r.r === 'P170') { if (!mine.some(x => x.p === r.p && x.r !== 'P170')) tell(w.kind === 'Person' ? me1 + ' created it.' : n + ' created this one' + (me && ids(me,'P170').includes(r.p) ? ' too.' : '.'),w.kind === 'Person' ? '' : 'Same makers'); }
         else if (sung) tell(n + ' recorded this one too.','By ' + n);
         /* named by Wikidata on both, though the star here does not say so itself */
         else if (w.kind !== 'Person' && me && !Mind.hands(w).has(norm(n))) {
-          const part = (e,k) => [...new Set(Object.keys(MADE).filter(p => !['P175','P161','P178','P170'].includes(p) && ids(e,p).includes(r.p)).map(p => MADE[p] === 'Music' && ['Film','Series','Game'].includes(k) ? 'Score' : MADE[p]))], a = part(me,w.kind), b = part(e,kind);
-          if (a.length && b.length) tell(a.join() === b.join() ? n + ' ' + Mind.did(a) + ' both.' : n + ' ' + Mind.did(a) + ' ' + w.title + ', and ' + Mind.did(b) + ' this one.','Through ' + Mind.ROLES[a[0]][0].toLowerCase());
+          const part = (e,k) => [...new Set(Object.keys(MADE).filter(p => !['P175','P161','P178','P170'].includes(p) && ids(e,p).includes(r.p)).map(p => MADE[p] === 'Music' && ['Film','Series','Game'].includes(k) ? 'Score' : MADE[p]))], a = part(me,w.kind), b = part(e,kind), both = Mind.shared(a,b);
+          if (a.length && b.length) tell(both.length ? n + ' ' + Mind.did(both) + ' both.' : n + ' ' + Mind.did(a) + ' ' + w.title + ', and ' + Mind.did(b) + ' this one.','Through ' + Mind.ROLES[a[0]][0].toLowerCase());
         }
       }
     }

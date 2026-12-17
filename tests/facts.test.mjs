@@ -20,6 +20,7 @@ const WORLD = {
   Q7:entity('Q7','Wang Fei','singer',{P31:[id('Q5h')]},['王菲'],40), Q8:entity('Q8','Wang Fei','footballer',{P31:[id('Q5h')]},[],1)
 };
 for (const q of ['Q7','Q8']) WORLD[q].claims.P31 = [id('Q5')];
+const ROWS = [['Q1','P57','Q3'],['Q20','P57','Q3'],['Q21','P86','Q3'],['Q24','P58','Q4']];
 function app(saved) {
   const calls = [], storage = new Map(); if (saved) storage.set('my-universe-demo-1',JSON.stringify(saved));
   const fetch = async url => {
@@ -27,7 +28,7 @@ function app(saved) {
     if (a.get('action') === 'wbsearchentities') return Response.json({search:Object.values(WORLD).filter(e => e.labels.en.value === a.get('search')).map(e => ({id:e.id}))});
     if (a.get('action') === 'wbgetentities') return Response.json({entities:Object.fromEntries(a.get('ids').split('|').map(q => [q,WORLD[q]]))});
     if (a.get('list') === 'search') return Response.json({query:{search:a.get('srsearch') === 'haswbstatement:P144=Q1' ? [{title:'Q22'}] : []}});
-    if (u.hostname === 'query.wikidata.org') return Response.json({results:{bindings:[['Q1','P57','Q3'],['Q20','P57','Q3'],['Q21','P86','Q3'],['Q24','P58','Q4']].filter(r => a.get('query').includes('wd:'+r[2]+' ')).map(([w,r,p]) => ({w:{value:'http://www.wikidata.org/entity/'+w},r:{value:r},p:{value:'http://www.wikidata.org/entity/'+p}}))}});
+    if (u.hostname === 'query.wikidata.org') return Response.json({results:{bindings:ROWS.filter(r => a.get('query').includes('wd:'+r[2]+' ')).map(([w,r,p]) => ({w:{value:'http://www.wikidata.org/entity/'+w},r:{value:r},p:{value:'http://www.wikidata.org/entity/'+p}}))}});
     if (u.pathname.endsWith('/editions.json')) return Response.json({entries:[{title:'A book',publishers:['Vintage'],publish_date:'May 2000',languages:[{key:'/languages/eng'}],covers:[12]},{title:'No cover'}]});
     if (u.pathname === '/ws/2/artist/') return Response.json({artists:[{id:'A1',name:'王菲',aliases:[{name:'Faye Wong'}]}]});
     if (u.pathname === '/ws/2/recording/') return Response.json({recordings:a.get('query').includes('arid:A1') ? [{id:'R1',title:'红豆','first-release-date':'1998-10-08'},{id:'R2',title:'红豆曲','first-release-date':'1990'}] : []});
@@ -116,4 +117,14 @@ test('a found work can be kept, and is not offered again', async () => {
 test('nothing is asked about a personal star or a star typed by hand', async () => {
   const {Facts,Store,calls} = app(); Store.add({...film('Me','1972'),id:'p1',kind:'',cat:'Personal Stars'},[],{}); Store.add({...film('Me','1972'),id:'h1',at:'hand'},[],{});
   assert.equal((await Facts.around('p1')).length + (await Facts.around('h1')).length,0); assert.equal(calls.length,0);
+});
+
+test('a song leads past its own singer to the people behind it', async () => {
+  const {Facts,Store,Find} = app();
+  WORLD.Q30 = entity('Q30','Anti','song by Star',{P175:[id('Q31')],P676:[id('Q31')],P162:[id('Q32')]}); WORLD.Q31 = entity('Q31','Star','singer'); WORLD.Q32 = entity('Q32','Knob','record producer');
+  WORLD.Q33 = entity('Q33','Elsewhere','song by Other',{P175:[id('Q34')],P162:[id('Q32')]}); WORLD.Q34 = entity('Q34','Other','singer');
+  ROWS.push(['Q33','P162','Q32'],['Q30','P162','Q32']);
+  Store.add({id:'t9',title:'Anti',by:'Star',year:'',kind:'Song',cat:'Music',genre:[],tags:[],more:{Lyrics:'Star',Producer:'Knob'},src:{}},[],{});
+  const got = await Facts.around('t9'); assert.deepEqual([...got],['dQ33']);
+  assert.equal(Find.ways('t9').find(o => o.id === 'dQ33').say,'Knob produced this one too.');
 });
