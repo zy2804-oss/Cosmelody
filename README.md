@@ -23,6 +23,10 @@ GitHub Pages serves the frontend from `zy2804-oss/My-Universe`. The [Sites API](
 
 The Worker allows eight requests per client and 90 total per minute. It accepts up to 4 KiB of JSON, times out after 14 seconds and caches successful results in memory for 30 minutes. The monthly cap limits attempts. Actual charges depend on token usage.
 
+## Love Story example
+
+[The public Love Story example](docs/love-story-example.md) connects the original 2008 recording with Letters to Juliet, Romeo and Juliet, its creators and Fearless. Open and Explore work without saving each star. Personal notes can stay as local drafts until the visitor chooses to add the work. The example uses cited, directional relations and does not become a personal collection automatically.
+
 ## Explore and Connect
 
 - **Explore also leaves the shelf.** `Facts.around` in `facts.js` finds the people behind a star on Wikidata, then what else they made, and what the work is based on or was adapted into. Each card gives the fact as its reason. If someone did two different jobs, it says so: “Barry Jenkins produced Aftersun, and directed this one.” This needs no key and no AI.
@@ -160,6 +164,7 @@ signals.js            reads notes and lyrics, keeps the profile of interests, fi
 lyrics.js             words of songs that are free to use, with their sources
 music.js              covers, albums and links from Apple Music and Spotify
 han.js                reads traditional and simplified Chinese as one, for comparing
+case-study.js        the sourced Love Story graph and browsing without saving
 guide.js, guide.css   the guide cat that explains controls
 connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library

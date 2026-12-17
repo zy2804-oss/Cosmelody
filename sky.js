@@ -59,6 +59,8 @@ const Sky = (() => {
   /* ---- what is in the sky follows the store: newcomers light up, what is gone fades */
   function sync(stagger) {
     const s = Store.s, want = new Map(Object.keys(s.stars).map(id => [id,s.stars[id].p])); if (draft) want.set(draft.id,draft.p);
+    for (const n of CaseStudy.sky()) if (!want.has(n.id)) want.set(n.id,n.p);
+    if (S.focus && Store.work(S.focus) && !want.has(S.focus)) want.set(S.focus,[.32,.32,-.83]);
     let i = 0; for (const [id,p] of want) {
       const w = draft && draft.id === id ? draft.work : Store.work(id); let n = nodes.get(id);
       if (!n) { const g = ghosts.find(x => x.id === id); n = {id,x:g ? g.w[0] : p[0]*deep(id),y:g ? g.w[1] : p[1]*deep(id),z:g ? g.w[2] : p[2]*deep(id),app:0,wait:stagger ? .5+.07*i : 0}; nodes.set(id,n); }
@@ -82,9 +84,11 @@ const Sky = (() => {
       goal = null;
       return;
     }
+    const previewed = S.focus && !Store.has(S.focus);
     const now = PLACES[place]();
     from = {cx:cam.cx,cy:cam.cy,r:cam.r,a:cam.a}; S.place = place; t = still.matches || o.cut ? 1 : 0; dur = o.dur || 1200; dive = o.dive || 0; if (t) Object.assign(cam,now);
     S.focus = o.focus || null; S.lock = !!o.lock; S.cat = o.cat || null; S.peek = null; S.hover = null; S.cover = o.cover || null; S.hot = null; S.threads = o.threads || null; S.scroll = 0; S.placed = false; draw1 = 0; S.hide = null; S.zoom = 1;
+    if (previewed || S.focus && !Store.has(S.focus)) sync();
     if (place === 'cat') {
       spin = 0;
       goal = o.saved ? [o.saved.yaw, o.saved.pitch] : null;
@@ -98,11 +102,11 @@ const Sky = (() => {
   const at = id => { const n = nodes.get(id); return n ? n.p : null; };
 
   /* suggestions sit outside the sphere: not hers yet */
-  function offer(list) {
+  function offer(list,{compact = false} = {}) {
     const p = at(S.focus); if (!p) return; const [yw,pt] = facing(p), co = Math.cos(yw), sy = Math.sin(yw), cp = Math.cos(pt), sp = Math.sin(pt);
-    const spots = narrow() ? [[-1.25,-.55],[0,1.05],[1.2,-.35]] : [[-1.62,.18],[0,.98],[1.62,.18]];
+    const spots = narrow() ? [[-1.25,-.55],[0,1.05],[1.2,-.35]] : compact ? [[-1.4,-.25],[0,.25],[1.4,-.25]] : [[-1.62,.18],[0,.98],[1.62,.18]];
     ghosts = ghosts.filter(g => !nodes.has(g.id)); ghosts.forEach(g => g.gone = !list.some(l => l.id === g.id));
-    list.forEach((l,i) => { if (ghosts.some(g => g.id === l.id)) return; const [X,Y] = spots[i], Dp = -.5, Z = Dp*cp-Y*sp, y = Y*cp+Dp*sp; ghosts.push({id:l.id,name:Store.work(l.id).title,via:l.via.map(v => ({id:v,t:Store.work(v).title})),side:X,w:[X*co-Z*sy,y,X*sy+Z*co],app:0,wait:.45+.16*i,g:0}); });
+    list.slice(0,spots.length).forEach((l,i) => { if (ghosts.some(g => g.id === l.id)) return; const [X,Y] = spots[i], Dp = -.5, Z = Dp*cp-Y*sp, y = Y*cp+Dp*sp; ghosts.push({id:l.id,name:Store.work(l.id).title,via:l.via.map(v => ({id:v,t:Store.work(v).title})),side:X,w:[X*co-Z*sy,y,X*sy+Z*co],app:0,wait:.45+.16*i,g:0}); });
   }
 
   /* ---- pointer */
