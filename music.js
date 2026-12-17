@@ -91,8 +91,9 @@ const Music = (() => {
   /* where to listen. An address that is known is used, and a search on that service stands in for one that is not */
   function heard(w,name,url) { if (!url) return; w.listen = {...w.listen,[name]:url}; if (WORKS[w.id] && !Store.s.custom[w.id]) (Store.s.listen = Store.s.listen || {})[w.id] = w.listen; }
   function links(w) {
-    const out = w.out && w.out[1] ? [[w.out[0],w.out[1]]] : [], has = n => out.some(x => x[0] === n), song = w.kind === 'Song' || w.kind === 'Album', q = encodeURIComponent(w.title + ' ' + people(w.by)[0]);
-    for (const [n,find] of [['Apple Music','https://music.apple.com/us/search?term='],['Spotify','https://open.spotify.com/search/']]) if (!has(n)) { const u = (w.listen || {})[n] || (song && w.at !== 'hand' && w.by ? find + q : ''); if (u) out.push([n,u]); }
+    const example = typeof CaseStudy !== 'undefined' && w.cat === 'Music' && CaseStudy.key(w.id);
+    const out = example ? [[example === 'song' ? 'Official recording' : 'Original album',CaseStudy.sources[example === 'song' ? 'recording' : 'release'].url]] : w.out && w.out[1] ? [[w.out[0],w.out[1]]] : [], has = n => out.some(x => x[0] === n), song = w.kind === 'Song' || w.kind === 'Album', q = encodeURIComponent(w.title + ' ' + people(w.by)[0] + (example ? ' 2008' : ''));
+    for (const [n,find] of [['Apple Music','https://music.apple.com/us/search?term='],['Spotify','https://open.spotify.com/search/']]) if (!has(n)) { const u = (!example && (w.listen || {})[n]) || (song && w.at !== 'hand' && w.by ? find + q : ''); if (u) out.push([n,u]); }
     return out;
   }
   for (const id in Store.s.listen || {}) if (WORKS[id]) WORKS[id].listen = Store.s.listen[id];

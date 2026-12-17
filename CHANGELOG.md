@@ -12,6 +12,15 @@ Newest first. Each entry says what changed and why.
 - **Explore says what rests on what**: category, relation, path and the reason. Nothing about the order of the stars changed.
 - **One kind of motion for each kind of control** (`effects.js`), played once, and none with reduced motion.
 
+## Love Story exploration example, 17 December 2026
+
+- The original 2008 song leads to a film, a play, its creators and Fearless through sourced, directional relations.
+- Open and Explore work without saving each node. More connections retains the producer and album, and saved targets remain browsable.
+- Personal notes can be local drafts without a favorite. Explicitly adding a work transfers the draft; adding it twice preserves the existing journal.
+- Breadcrumbs and returning restore the exploration context. Browsing no longer records positive preference feedback.
+- The public example stays separate from personal stars, photos and links. Existing custom identities are reused; original recording metadata is protected from stale automatic lookups.
+- The guide cat, its timings and movement are unchanged.
+
 ## Recommendation engine, 17 December 2026
 
 - **Works that nothing led to before can be found**, when they share an idea with the user's notes or with a song's lyrics.

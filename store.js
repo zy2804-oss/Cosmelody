@@ -32,7 +32,7 @@ const Store = (() => {
   /* someone who used the first demo keeps everything, and gets the three new stars */
   Object.values(S.custom || {}).forEach(w => { if (w.cat === 'Themes') { w.cat = 'Personal Stars'; w.kind = 'Personal star'; } if (w.cat === 'Personal Stars' && / I named$/.test(w.by)) { w.by = ''; w.genre = []; } });
   if (!S.v) { const n = seed(); S.v = 2; for (const id of ['anti','woods','sunset']) if (!S.stars[id]) { S.stars[id] = n.stars[id]; S.stars[id].at = Date.now(); } if (!S.links.some(l => l[0] === 'woods' && l[1] === 'anti')) S.links.push(['woods','anti','fact','The same singer']); }
-  for (const id in S.more || {}) if (WORKS[id]) WORKS[id].more = {...WORKS[id].more,...S.more[id]};
+  for (const id in S.more || {}) if (WORKS[id]) WORKS[id].more = typeof CaseStudy !== 'undefined' && Object.values(CaseStudy.nodes).includes(id) ? {...S.more[id],...WORKS[id].more} : {...WORKS[id].more,...S.more[id]};
   let timer;
   const write = () => { clearTimeout(timer); timer = 0; try { localStorage.setItem(KEY,JSON.stringify(S)); can = true; } catch { can = false; } return can; };
   addEventListener('pagehide',() => timer && write());
@@ -43,7 +43,7 @@ const Store = (() => {
     work: id => S.custom[id] || WORKS[id],
     has: id => !!S.stars[id],
     /* her photo, then the real cover, then one drawn from the title */
-    cover(id) { const w = api.work(id); if (!w) return ''; return (S.stars[id] && S.stars[id].photo) || (w.img && !Covers.bad.has(w.img) ? w.img : '') || (w.cat === 'Personal Stars' ? '' : Covers.draw(w)); },
+    cover(id) { const w = api.work(id); if (!w) return ''; return (S.stars[id] && S.stars[id].photo) || (!(typeof CaseStudy !== 'undefined' && CaseStudy.key(id) && w.cat === 'Music') && w.img && !Covers.bad.has(w.img) ? w.img : '') || (w.cat === 'Personal Stars' ? '' : Covers.draw(w)); },
     hold(id) { const w = WORKS[id]; if (w && w.made) S.custom[id] = w; },
     by(id) { const w = api.work(id); return [w.by,w.year].filter(Boolean).join(', '); },
     ids: () => Object.keys(S.stars).sort((a,b) => S.stars[b].at - S.stars[a].at),
@@ -79,10 +79,13 @@ const Store = (() => {
     },
     /* links: [[id, why, kind]] */
     add(work,links,extra) {
+      if (api.has(work.id)) return;
+      const draft = S.drafts?.[work.id];
       if (!WORKS[work.id] || work.made) S.custom[work.id] = work;
       /* a work from the shelf keeps the picture and the links found for it */
       else { if (/^https:/.test(work.img)) (S.imgs = S.imgs || {})[work.id] = work.img; if (work.listen) (S.listen = S.listen || {})[work.id] = work.listen; }
-      S.stars[work.id] = {...blank(),p:api.spot(links),at:Date.now(),...extra};
+      S.stars[work.id] = {...blank(),p:api.spot(links),at:Date.now(),...draft,...extra};
+      if (draft) delete S.drafts[work.id];
       for (const [id,why,k] of links) if (S.stars[id]) S.links.push([work.id,id,k,why]);
       S.later = S.later.filter(x => x.id !== work.id); api.save();
     },
@@ -174,7 +177,7 @@ const Search = (() => {
       /* a match starts where a word starts, so "la la" is La La Land and not El Alamein */
       const han = /[㐀-鿿぀-ヿ가-힣]/.test(t), at = (n,raw) => { if (!n.includes(t)) return false; if (han) return true; const l = raw.split(/[^\p{L}\p{N}’']+/u).map(Mind.norm).filter(Boolean); return l.some((x,i) => l.slice(i).join('').startsWith(t)); };
       const score = (n,aka,by,rest,raw) => n === t ? 0 : aka.some(x => x === t) ? .5 : n.startsWith(t) ? 1 : at(n,raw[0]) || aka.some(x => x.includes(t)) ? 2 : at(by,raw[1]) ? 3 : at(rest,raw[2]) ? 4 : near(n,t) ? 5 : 9;
-      const l = Object.values({...WORKS,...Store.s.custom}).filter(w => w.cat !== 'Personal Stars' && !w.made && !Store.has(w.id)).map(w => ({w,n:score(Mind.norm(w.title),(w.aka || '').split(/\s*,\s*/).flatMap(x => [Mind.norm(x),...x.split(' ').map(Mind.norm)]).filter(Boolean),Mind.norm(w.by + Object.values(w.more || {}).join(' ')),Mind.norm([w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')),[w.title,w.by + ' ' + Object.values(w.more || {}).join(' '),[w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')])}));
+      const l = Object.values({...WORKS,...Store.s.custom}).filter(w => w.cat !== 'Personal Stars' && !w.made && !Store.has(w.id) && !(typeof CaseStudy !== 'undefined' && CaseStudy.key(w.id) && CaseStudy.id(CaseStudy.key(w.id)) !== w.id)).map(w => ({w,n:score(Mind.norm(w.title),(w.aka || '').split(/\s*,\s*/).flatMap(x => [Mind.norm(x),...x.split(' ').map(Mind.norm)]).filter(Boolean),Mind.norm(w.by + Object.values(w.more || {}).join(' ')),Mind.norm([w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')),[w.title,w.by + ' ' + Object.values(w.more || {}).join(' '),[w.kind,w.cat,w.genre.join(' '),(w.more || {}).Language || ''].join(' ')])}));
       const known = new Set(Object.values(WORKS).filter(w => w.kind === 'Film').map(w => Mind.norm(w.title) + w.year));
       for (const f of Films.list) { if (known.has(f.n + f.y)) continue; const n = score(f.n,[],f.c,f.g,[f.t,f.d + ' ' + f.k,'film screen ' + f.gs]); if (n < 9) l.push({f,n:n+.2}); }
       return l.filter(x => x.n < 9 && (!who || Mind.norm(x.w ? x.w.by + x.w.title : x.f.c).includes(who))).sort((a,b) => a.n-b.n || (b.f ? +b.f.y : 2100)-(a.f ? +a.f.y : 2100)).filter((x,i,a) => !x.f || a.slice(0,i).filter(y => y.f).length < 40).slice(0,60).map(x => x.w || Films.work(x.f));
@@ -228,7 +231,7 @@ const Pics = (() => {
   return {
     wants,
     async find(w) {
-      if (!w || (w.cat !== 'Music' && Net.shut) || !wants(w) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id);
+      if (!w || (typeof CaseStudy !== 'undefined' && CaseStudy.key(w.id) && w.cat === 'Music') || (w.cat !== 'Music' && Net.shut) || !wants(w) || w.cat === 'Personal Stars' || tried.has(w.id)) return false; tried.add(w.id);
       try {
         let src = ''; if (w.cat === 'Music') { const a = await Music.match(w); if (a) { src = a.img; Music.heard(w,'Apple Music',a.url); } else if (w.kind === 'Album') src = await Facts.sleeve(w); }
         else src = w.kind === 'Person' ? await Facts.portrait(w) : await Search.poster(w);
@@ -238,4 +241,4 @@ const Pics = (() => {
     async warm() { for (const id of Store.ids()) { const w = Store.work(id); if (w.cat !== 'Personal Stars' && wants(w)) { await this.find(w); await new Promise(r => setTimeout(r,700)); } } }
   };
 })();
-for (const id in Store.s.imgs || {}) if (WORKS[id] && !WORKS[id].img) WORKS[id].img = Store.s.imgs[id];
+for (const id in Store.s.imgs || {}) if (WORKS[id] && !WORKS[id].img && !(typeof CaseStudy !== 'undefined' && CaseStudy.key(id) && WORKS[id].cat === 'Music')) WORKS[id].img = Store.s.imgs[id];

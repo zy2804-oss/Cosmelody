@@ -26,8 +26,8 @@ const PAGES = {}, RELATION = {mine:'My memory',fact:'Fact',guess:'Suggested'};
 /* ------------------------------------------------------------------ home: all stars, one in focus, or one category */
 PAGES.home = {
   bg:'home', nav:'home', close:null,
-  html:() => `<section class="tag" aria-label="Star in focus" aria-live="polite"></section><section class="kind" aria-label="One category" hidden></section><p class="relation" role="status" data-relation></p>
-<nav class="sr" aria-label="All stars">${Store.ids().map(id => `<a href="#near-${id}">${esc(T(id))}</a>`).join('')}</nav>
+  html:() => `<section class="case-start on" aria-label="Featured exploration" data-tutorial="love-story"><span class="m">Featured example</span><p class="m">Start with a song. See where it takes you.</p><a href="#near-${CaseStudy.id('song')}" data-case-node="song">Love Story <span class="m">Taylor Swift · 2008 · Original recording</span></a></section><section class="tag" aria-label="Star in focus" aria-live="polite"></section><section class="kind" aria-label="One category" hidden></section><p class="relation" role="status" data-relation></p>
+<nav class="sr" aria-label="All stars">${[...Store.ids(),...CaseStudy.sky().map(n => n.id)].map(id => `<a href="#near-${id}">${esc(T(id))}</a>`).join('')}</nav>
 <footer class="foot"><p class="counts"><span><b data-n></b><i data-nw style="font-style:normal"></i></span><span><b data-l></b><i data-lw style="font-style:normal"></i></span></p>
 <div class="cats on">${CATS.map(c => `<button data-cat="${c}" aria-pressed="false">${c}</button>`).join('')}</div>
 <div class="tools on">
@@ -55,9 +55,10 @@ PAGES.home = {
     Sky.zoom(zoom);
   },
   update(p,r) {
-    const el = p.el, tag = $('.tag',el), kind = $('.kind',el), cat = r.view === 'cat' ? CATS.find(c => slug(c) === r.id) : null, ids = Store.ids().filter(id => !cat || Store.work(id).cat === cat), nl = Store.s.links.length;
-    Move.tick($('[data-n]',el),Store.ids().length); Move.tick($('[data-l]',el),nl); $('[data-nw]',el).textContent = Store.ids().length === 1 ? 'star' : 'stars'; $('[data-lw]',el).textContent = nl === 1 ? 'connection' : 'connections'; $$('[data-cat]',el).forEach(b => b.setAttribute('aria-pressed',String(b.dataset.cat === cat))); $('input[type=range]',el).value = Sky.S.zoom*100;
-    if (r.view === 'near') { const id = r.id, w = Store.work(id), n = Store.near(id).length, [a,b] = shape(w); tag.hidden = false; tag.removeAttribute('data-set');
+    const el = p.el, tag = $('.tag',el), kind = $('.kind',el), cat = r.view === 'cat' ? CATS.find(c => slug(c) === r.id) : null, ids = [...Store.ids(),...CaseStudy.sky().map(n => n.id)].filter(id => !cat || Store.work(id).cat === cat), nl = Store.s.links.length;
+    $('.case-start',el).hidden = r.view !== 'home';
+    Move.tick($('[data-n]',el),Store.ids().length+CaseStudy.sky().length); Move.tick($('[data-l]',el),nl); $('[data-nw]',el).textContent = Store.ids().length+CaseStudy.sky().length === 1 ? 'star' : 'stars'; $('[data-lw]',el).textContent = nl === 1 ? 'connection' : 'connections'; $$('[data-cat]',el).forEach(b => b.setAttribute('aria-pressed',String(b.dataset.cat === cat))); $('input[type=range]',el).value = Sky.S.zoom*100;
+    if (r.view === 'near') { const id = r.id, w = Store.work(id), n = CaseStudy.key(id) ? CaseStudy.around(id).length : Store.near(id).length, [a,b] = shape(w); tag.hidden = false; tag.removeAttribute('data-set');
       tag.innerHTML = `${Store.cover(id) ? `<a class="on" href="#star-${id}" aria-label="Open this star" style="flex:none">${coverImg(id,`width:${Math.min(236,Math.round(168*a/b))}px`)}</a>` : ''}<div class="on"><h1 class="${isZh(w.title) ? 'zh' : ''}" style="font-size:${w.title.length > 12 ? 48 : 68}px">${esc(w.title)}</h1>${Store.by(id) ? `<span class="m">${esc(Store.by(id))}</span><br>` : ''}<span class="m">${plural(n,'connection')}</span><span style="display:flex;gap:28px;line-height:44px;height:34px"><a class="u" href="#star-${id}">Open</a><a class="u" href="#explore-${id}">Explore</a></span></div>`;
       const d = p.first && page === null ? 520 : 260; Move.title($('h1',tag),d); Move.rise($$('div>span',tag),d+70,50);
     } else { tag.hidden = true; tag.innerHTML = ''; }
@@ -115,10 +116,11 @@ const MUSE = `<div class="muse"><div class="m"><span>${sign('spark')}A little in
 /* pressing for another question leaves the note as it is: the cursor, what is selected, and what is not saved yet */
 const muse = (root,list,at = 0) => { const p = $('[data-ask]',root), b = $('[data-q]',root); let n = at; p.textContent = list[n%list.length]; b.onpointerdown = e => e.preventDefault(); b.onclick = () => { n = (n+1)%list.length; Fx.turn(b); Fx.replace(p,list[n]); }; return {get at() { return n; },to(l) { list = l; p.textContent = l[n%l.length]; }}; };
 PAGES.star = {
-  bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id),
+  bg:'detail', nav:'home', scrollNarrow:true, ok:r => !!Store.work(r.id),
   cover:id => { const w = Store.work(id), [a,b] = shape(w); return [a,b,w.cat === 'Personal Stars' ? 46 : 8]; },
-  camera(r,o) { Sky.go('star',{...o,focus:r.id,lock:true,cover:Store.cover(r.id) || Store.work(r.id).cat === 'Personal Stars' ? this.cover(r.id) : [60,60,6]}); Sky.S.lit = Math.min(1,Store.s.stars[r.id].note.length/170); },
+  camera(r,o) { Sky.go('star',{...o,focus:r.id,lock:true,cover:Store.cover(r.id) || Store.work(r.id).cat === 'Personal Stars' ? this.cover(r.id) : [60,60,6]}); Sky.S.lit = Math.min(1,(Store.s.stars[r.id]?.note || Store.s.drafts?.[r.id]?.note || '').length/170); },
   html(r) {
+    if (!Store.has(r.id)) return Browse.starHTML(r);
     const id = r.id, w = Store.work(id), [a,b] = shape(w), c = Store.cover(id), th = w.cat === 'Personal Stars', pic = `<input class="sr" type="file" accept="image/*">`;
     return `<figure class="spot" style="width:${a}px;height:${b}px">${c ? coverImg(id,'width:100%;height:100%','cover',w.title) : th ? `<label class="blank" style="width:100%;height:100%"><span class="lone">${sign('camera')}Add photo</span>${pic}</label>` : ''}${c && th ? `<label class="under u">Edit photo${pic}</label>` : ''}</figure>
 <div class="side on"><section><div class="fold fade" data-rest><div><div data-up style="display:flex;justify-content:space-between;gap:24px" class="m"><span>${esc(w.kind)}</span><span style="display:flex;gap:28px"><button class="quiet" data-del>Delete</button><a class="u" style="color:var(--t)" href="#explore-${id}">Explore</a></span></div>${H1(w.title,88,'huge')}<div data-up data-meta style="display:flex;flex-wrap:wrap;gap:4px 28px"></div><div class="fold" data-more><div></div></div></div></div>
@@ -128,6 +130,7 @@ PAGES.star = {
 <section class="words fade" data-up aria-label="Keywords"></section></div>`;
   },
   mount(p,r) {
+    if (!Store.has(r.id)) return Browse.starMount(p,r);
     const id = r.id, el = p.el, st = Store.s.stars[id], w = Store.work(id), side = $('.side',el), ta = $('textarea',el), ink = $('.paper>div',el), paper = $('.paper',el), ask = ASK[w.cat] || ASK['Personal Stars'];
     let editWords = false, editMore = false, more = true, full = false, allWords = false, looking = false, failed = false, read = Mind.words(id), reading = false, told = '', timer;
     const genres = () => [...w.genre.filter(g => !st.gDrop.includes(g)),...st.gAdd];
@@ -139,7 +142,7 @@ PAGES.star = {
       const box = $('[data-more]>div',el), theme = w.cat === 'Personal Stars', fields = known(), list = editMore ? fields : fields.filter(([,v]) => v), field = (k,v) => `<div><span class="m">${esc(k)}</span>${editMore ? `<input class="ed" data-k="${esc(k)}" aria-label="${esc(k)}" value="${esc(v)}">` : k === 'My edition' ? `<button data-eds>${esc(v)}</button>` : `<span>${esc(v)}</span>`}</div>`;
       const genre = theme || !(editMore || genres().length) ? '' : `<div role="group" aria-label="Genre"><span class="m">Genre</span>${editMore ? genres().map(g => `<span class="chip">${esc(g)}<button data-gd="${esc(g)}" aria-label="Remove ${esc(g)}">×</button></span>`).join('') + '<form data-gf style="display:flex;gap:12px;padding-top:4px"><input class="ed" placeholder="Add my own" aria-label="Add my own genre"><button>Add</button></form>' : `<span>${esc(genres().join(', '))}</span>`}</div>`;
       const about = [esc(w.line),Facts.from(w)].filter(Boolean).join(' '), books = w.kind === 'Book' && !editMore && !fields.some(([k,v]) => k === 'My edition' && v);
-      box.innerHTML = `${genre || list.length ? `<div class="facts">${genre}${list.map(f => field(...f)).join('')}</div>` : ''}<div data-edbox hidden style="margin-top:20px"></div><div data-ft class="m" style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px">${about ? `<span style="flex:1 1 260px">${about}</span>` : ''}<span style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-left:auto">${looking ? '<span role="status" style="color:var(--glow)">Looking up details</span>' : failed ? '<span role="alert">Couldn’t load details.</span><button data-look style="color:var(--t)">Try again</button>' : !theme && w.at !== 'hand' ? '<button data-look>Look up again</button>' : ''}${books ? '<button data-eds>Choose my edition</button>' : ''}<button data-ed style="color:var(--t)">${editMore ? 'Done' : sign('pencil') + 'Edit Details'}</button></span></div>`;
+      box.innerHTML = `${genre || list.length ? `<div class="facts">${genre}${list.map(f => field(...f)).join('')}</div>` : ''}<div data-edbox hidden style="margin-top:20px"></div><div data-ft class="m" style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px">${about ? `<span style="flex:1 1 260px">${about}</span>` : ''}<span style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-left:auto">${looking ? '<span role="status" style="color:var(--glow)">Looking up details</span>' : failed ? '<span role="alert">Couldn’t load details.</span><button data-look style="color:var(--t)">Try again</button>' : !theme && w.at !== 'hand' && !CaseStudy.key(id) ? '<button data-look>Look up again</button>' : ''}${books ? '<button data-eds>Choose my edition</button>' : ''}<button data-ed style="color:var(--t)">${editMore ? 'Done' : sign('pencil') + 'Edit Details'}</button></span></div>`;
       $$('[data-k]',box).forEach(i => i.oninput = () => { st.cr[i.dataset.k] = i.value; Store.save(); }); $$('[data-gd]',box).forEach(b => b.onclick = () => { const g = b.dataset.gd; st.gAdd.includes(g) ? st.gAdd = st.gAdd.filter(x => x !== g) : st.gDrop.push(g); Store.save(); details(); meta(); });
       const eds = $('[data-eds]',box); if (eds) eds.onclick = () => Facts.choose($('[data-edbox]',box),w,e => { const undo = Store.snapshot(); st.photo = e.img; st.cr['My edition'] = e.label; if (e.publisher) st.cr.Publisher = e.publisher; Store.save(); remake(); Toast('This is my edition now',() => { undo(); remake(); }); });
       const f = $('[data-gf]',box); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('input',f).value.trim(); if (v) { st.gAdd.push(v); st.gDrop = st.gDrop.filter(x => x !== v); Store.save(); details(); meta(); $('[data-gf] input',box).focus(); } };
@@ -160,7 +163,7 @@ PAGES.star = {
     };
     const lay = () => { const n = st.note.length, long = n > LONG, narrow = Sky.narrow(); paper.className = 'paper' + (n <= 240 ? '' : long && full ? ' long' : ' mid'); $('.leaf',el).classList.toggle('folded',long && !full); $('[data-open]',el).hidden = !long || full; $('[data-rest]',el).classList.toggle('shut',full); $('[data-small]',el).classList.toggle('shut',!full); $('.note',el).style.marginTop = full ? '34px' : ''; $('[data-hint]',el).textContent = n < 50 ? 'The more you write, the brighter this star gets.' : ''; el.classList.toggle('reading',full); };
     const open = on => { full = on; lay(); if (!on) { ta.blur(); side.scrollTo({top:0,behavior:'smooth'}); } };
-    mountConnections(p,id);
+    mountConnections(p,id); Browse.savedMount(p,r);
     ta.value = st.note; muse(el,ask); $('[data-saved]',el).textContent = st.note ? 'Saved' : ''; meta(); details(); words(); lay();
     ta.oninput = () => { st.note = ta.value; st.noteAt = Date.now(); Sky.S.lit = Math.min(1,st.note.length/170); if (!full && st.note.length > LONG) full = true; lay(); $('[data-saved]',el).textContent = 'Saving'; clearTimeout(timer); timer = setTimeout(() => { $('[data-saved]',el).textContent = !Store.write() ? 'Kept until you close this page' : st.note ? 'Saved' : ''; Sky.sync(); },700); const hand = st.added.length || st.removed.length || Object.keys(st.renamed).length; if (!hand) read = Mind.words(id); words(); };
     ta.onfocus = () => { el.classList.add('writing'); if (st.note.length > LONG && !full) open(true); }; ta.onblur = () => el.classList.remove('writing');
@@ -196,9 +199,10 @@ const reasons = (o,w) => {
   return [['Category',cat],['Relation',tie],['Path',path ? head : '']].filter(([,v]) => v);
 };
 PAGES.explore = {
-  bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id), camera(r,o) { Sky.go('explore',{...o,focus:r.id,lock:true,cover:[40,40,30]}); Sky.S.lit = .35; },
-  html:r => `<section class="ways on"><div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><span style="display:flex;gap:24px"><span class="m" role="status" data-far></span><button data-next data-decode>${sign('renew')}<span data-word>Refresh</span></button></span></div><div class="three"></div></section>`,
+  bg:'detail', nav:'home', scrollNarrow:true, ok:r => !!Store.work(r.id), camera(r,o) { Sky.go('explore',{...o,focus:r.id,lock:true,cover:[40,40,30]}); Sky.S.lit = .35; },
+  html:r => CaseStudy.key(r.id) ? Browse.exploreHTML(r) : `<section class="ways on">${Journey.html(r.id)}<div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><span style="display:flex;gap:24px"><span class="m" role="status" data-far></span><button data-next data-decode>${sign('renew')}<span data-word>Refresh</span></button></span></div><div class="three"></div></section>`,
   mount(p,r) {
+    if (CaseStudy.key(r.id)) return Browse.exploreMount(p,r);
     const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el);
     const ctl = new AbortController();
     const seen = new Set();
@@ -212,7 +216,7 @@ PAGES.explore = {
     const card = (i,o,d = 0) => { cards[i] = o; const c = document.createElement('article'); c.className = 'way'; if (!o) { box.children[i] ? box.children[i].replaceWith(c) : box.append(c); c.style.visibility = 'hidden'; return; } const w = Store.work(o.id);
       seen.add(o.id);
       const place = standing(o,i,r.id), fields = reasons(o,w), why = because(o).trim();
-      c.innerHTML = `<span class="m place"><b>0${i+1}</b>${place ? ' ' + place : ''}</span><h2>${esc(w.title)}</h2>${(w.kind === 'Person' ? w.by : Store.by(o.id)) ? `<span class="m">${esc(w.kind === 'Person' ? w.by : Store.by(o.id))}</span>` : ''}<dl>${fields.map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${why ? `<p><span class="m">Why this star?</span>${why}</p>` : ''}<span data-do style="display:flex;flex-wrap:wrap;gap:0 22px"><button data-add>${sign('plus')}Add</button><button data-later>${sign('bookmark')}Later</button><button class="m" data-no>Not for me</button>${o.quote ? '<button class="m" data-mute>Don’t quote this</button>' : ''}</span>`;
+      c.innerHTML = `<span class="m place"><b>0${i+1}</b>${place ? ' ' + place : ''}</span><h2><a href="#star-${esc(o.id)}">${esc(w.title)}</a></h2>${(w.kind === 'Person' ? w.by : Store.by(o.id)) ? `<span class="m">${esc(w.kind === 'Person' ? w.by : Store.by(o.id))}</span>` : ''}<dl>${fields.map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${why ? `<p><span class="m">Why this star?</span>${why}</p>` : ''}<span data-do style="display:flex;flex-wrap:wrap;gap:0 22px"><a class="u" href="#star-${esc(o.id)}">Open</a><a class="u" href="#explore-${esc(o.id)}">Explore</a><button data-add>${sign('plus')}Add</button><button data-later>${sign('bookmark')}Later</button><button class="m" data-no>Not for me</button>${o.quote ? '<button class="m" data-mute>Don’t quote this</button>' : ''}</span>`;
       box.children[i] ? box.children[i].replaceWith(c) : box.append(c); Move.rules([c],d); Move.rise(c.children,d+60,45); Pics.find(w);
       c.onpointerenter = () => Sky.S.hot = o.done ? null : o.id; c.onpointerleave = () => Sky.S.hot = null;
       const done = html => { o.done = true; Sky.S.hot = null; Move.swap($('[data-do]',c),html); }, next = () => { card(i,all[at++] || null); offer(); head(); };
@@ -300,7 +304,7 @@ PAGES.explore = {
       }
     });
   },
-  tap(id) { if (!id) return; if (id === cur.id) go('star-' + id); else if (Store.has(id)) go('explore-' + id); }, slot:() => null, delay:420
+  tap(id) { if (!id) return; if (id === cur.id) go('star-' + id); else if (Store.work(id)) go('explore-' + id); }, slot:() => null, delay:420
 };
 
 /* ------------------------------------------------------------------ collections: put together by the universe. The visitor can correct one, and confirming keeps the corrections */
@@ -524,6 +528,7 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
     const tie = () => { const l = Find.links(pick.w), was = new Set(pick.links.map(x => x[0])); pick.links = l; l.forEach(x => { if (!was.has(x[0])) on[x[0]] = true; }); if (!pick.set) { pick.p = Store.spot(l.filter(x => on[x[0]])); } draft(); ties(); };
     const draft = () => { const l = pick.links.filter(x => on[x[0]]); Sky.draft({id:pick.w.id,work:pick.w,links:l,p:pick.p}); };
     const choose = (w,img) => {
+      note = Store.s.drafts?.[w.id]?.note || '';
       Discovery.rememberPublic(w);
       stop(); clearTimeout(timer); ctl && ctl.abort(); ctl = null; const from = Move.box(img), links = Find.links(w); pick = {w,links,p:Store.spot(links)}; on = Object.fromEntries(links.map(l => [l[0],true])); edit = !!w.own; el.classList.remove('asking'); side.scrollTop = 0; el.scrollTop = 0; draft(); if (Sky.narrow()) Sky.go('star'); Object.assign(Sky.S,{focus:w.id,lock:true,placed:false,cover:[232,232,8],zoom:1,lit:.1,scroll:0}); Sky.turn(w.id); drawPic(); review();
       const c = $('[data-pic] .cover',el); if (c) { if (from) Move.fly('new',{src:c.src,el:c,from,dur:1000}); else Move.reveal([c],260); } else Move.rise($$('.spot',el),300);
@@ -573,14 +578,14 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
 
 /* ------------------------------------------------------------------ going from one page to the next */
 const viewOf = v => v === 'near' || v === 'cat' ? 'home' : v;
-const parse = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} const i = h.indexOf('-'), r = i < 0 ? {view:h,id:''} : {view:h.slice(0,i),id:h.slice(i+1)}, P = PAGES[viewOf(r.view)]; if (!P || (r.view === 'near' && !Store.has(r.id)) || (r.view === 'cat' && !CATS.some(c => slug(c) === r.id)) || (P.ok && !P.ok(r))) return {view:'home',id:''}; return r; };
+const parse = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} const i = h.indexOf('-'), r = i < 0 ? {view:h,id:''} : {view:h.slice(0,i),id:h.slice(i+1)}, P = PAGES[viewOf(r.view)]; if (!P || (r.view === 'near' && !Store.has(r.id) && !CaseStudy.key(r.id)) || (r.view === 'cat' && !CATS.some(c => slug(c) === r.id)) || (P.ok && !P.ok(r))) return {view:'home',id:''}; return r; };
 function build(r) {
   const P = PAGES[viewOf(r.view)], el = document.createElement('div'); el.className = 'page' + (P.scroll || (P.scrollNarrow && Sky.narrow()) ? ' scroll' : ''); el.innerHTML = P.html(r); $('#pages').append(el); const p = {el,P}; P.mount(p,r);
   if (P.scrollNarrow && Sky.narrow()) { el.addEventListener('scroll',() => Sky.S.scroll = el.scrollTop,{passive:true}); el.addEventListener('click',e => { if (e.target === el || e.target.closest('.spot,[data-pic]') === e.target) Sky.tap(e.clientX,e.clientY); }); } return p;
 }
 function route() {
   const next = parse(), prev = cur; if (prev && prev.view === next.view && prev.id === next.id) return; const P = PAGES[viewOf(next.view)], old = page, same = old && old.P === P && P.update; cur = next;
-  if (next.view === 'explore') Discovery.record('explore',next.id,prev?.id);
+  Journey.enter(next,prev,old);
   // Keep the category camera and selection on the existing navigation trail.
   if (prev?.view === 'cat' && !same) {
     prev.camera = {yaw:Sky.cam.yaw, pitch:Sky.cam.pitch, zoom:Sky.S.zoom, selected:Sky.S.peek};
@@ -593,12 +598,14 @@ function route() {
   $$('[data-bg]').forEach(i => i.classList.toggle('on',i.dataset.bg === P.bg)); $$('[data-nav]').forEach(a => a.dataset.nav === P.nav ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   const main = ['home','collections','archive','dj'].includes(viewOf(next.view)), act = $('#act'), last = trail[trail.length-1]; if (main) trail = [next]; else if (prev && ['view','open','thread'].includes(next.view)) trail = [...trail.filter(t => t.view !== next.view),next];
   const from = [...trail].reverse().find(t => t !== next) || {view:'home',id:''}; act.write(main ? 'Add New Star' : 'Close'); act.href = '#' + (main ? 'add' : next.view === 'star' && ['home','near'].includes(from.view) || next.view === 'explore' && ['home','near'].includes(from.view) ? 'near-' + next.id : next.view === 'add' ? (['home','near'].includes(from.view) ? 'home' : from.view + (from.id ? '-' + from.id : '')) : from.view + (from.id ? '-' + from.id : ''));
+  if (['star','explore'].includes(next.view) && Journey.back !== next.view+'-'+next.id) act.href = '#'+Journey.back;
   /* where covers are now, before anything moves */
   const ids = [...new Set([prev && prev.id,next.id,...(next.view === 'open' ? threadOf(next.id).ids : []),...(prev && prev.view === 'open' && old.el ? $$('.cards [data-cover]',old.el).map(i => i.dataset.cover) : [])].filter(id => id && Store.work(id) && Store.cover(id)))], was = {};
   if (old) for (const id of ids) { const s = old.P.slot && old.P.slot(old,id), b = s && Move.box(s); if (Move.inView(b)) { was[id] = {...b,pos:getComputedStyle(s).objectPosition}; s.style.visibility = 'hidden'; } else { const q = Sky.pos(id); if (q && Sky.cam.a > .3) was[id] = {x:q.x,y:q.y,w:Math.max(10,q.half*2),h:Math.max(10,q.half*2),star:true}; } }
   P.camera(next,{dive:next.view === 'star' && prev ? .3 : 0,dur:next.view === 'star' || (prev && prev.view === 'star') ? (next.view === 'star' ? 1200 : 1000) : 1100,cut:!prev && false});
   if (same && !(next.view === 'view' && !old)) { P.update(old,next); }
   else { if (old) { old.leave && old.leave(); Move.leave(old.el); } page = null; page = build(next); if (viewOf(next.view) !== 'home') { const d = prev ? P.delay || 180 : 300; if (next.view !== 'view') Move.title($('.side h1,.found h1,.body>div>h1:not([data-title])',page.el),d-60); Move.rise($$('[data-up]',page.el),d,70); } if (next.view === 'open') Move.reveal($$('.cards .bare,.cards .cover',page.el).filter(c => !ids.includes(c.dataset.cover)),520); }
+  Journey.restore(page,next);
   if (viewOf(next.view) === 'dj') {} else if (old && old.P === PAGES.dj) Cat.at('off');
   for (const id of ids) { const a = was[id], to = P.slot && page && P.slot(page,id), b = to && Move.box(to), src = Store.cover(id), pos = Store.work(id).pos, near = next.view === 'star' || (prev && prev.view === 'star');
     if (b && Move.inView(b)) { const q = a || (Sky.pos(id) && Sky.cam.a > .3 ? {...Sky.pos(id),w:10,h:10,star:true} : null); if (q && prev) Move.fly(id,{src,pos,el:to,from:q,follow:next.view === 'star' || next.view === 'near' ? id : null,dur:next.view === 'star' ? 1200 : next.view === 'near' ? 1050 : 850,soft:!near && !q.star,fade:q.star ? 'in' : null}); else if (next.view !== 'home') Move.reveal([to],320); }
@@ -606,7 +613,7 @@ function route() {
   if (next.view === 'star' && prev && prev.view === 'cat') Sky.S.hide = next.id;
 }
 Sky.ontap = id => { const P = PAGES[viewOf(cur.view)]; P.tap && P.tap(id); };
-Sky.onhold = id => { if (Store.has(id)) go('explore-' + id); };
+Sky.onhold = id => { if (Store.work(id)) go('explore-' + id); };
 addEventListener('hashchange',route);
 addEventListener('keydown',e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; } if (e.defaultPrevented) return; if (e.key === 'Escape') { if ($('[data-relation].on')) Sky.hushLine(); else if (page && page.esc && DJ.playing && cur.view === 'dj') page.esc(); else if ($('#act').dataset.says === 'Close') $('#act').click(); else if (cur.view === 'cat' && Sky.S.peek) page.peek(null); else if (cur.view !== 'home' && viewOf(cur.view) === 'home') go('home'); } page && page.key && page.key(e); });
 let wideWas = Sky.narrow(); addEventListener('resize',() => { if (Sky.narrow() !== wideWas) { wideWas = Sky.narrow(); if (page) { page.leave && page.leave(); remake(); } } });

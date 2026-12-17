@@ -17,14 +17,14 @@ const Guide = (() => {
   const CATEGORY = {
     Music:'Focus on the music in your universe.', Screen:'Focus on the films and series in your universe.',
     Books:'Focus on the books in your universe.', People:'Focus on the people in your universe.',
-    Games:'Focus on the games in your universe.', 'Personal Stars':'Focus on the stars you made yourself.'
+    Games:'Focus on the games in your universe.', 'Personal Stars':'Focus on the stars you made for memories, places and feelings.'
   };
   const TIPS = [
     ['[data-nav=home]', 'Go back to your map of stars.'],
     ['[data-nav=collections]', 'Discover themes connecting the things you have kept.'],
     ['[data-nav=archive]', 'Browse everything you have added to your universe.'],
     ['[data-nav=dj]', 'Share a mood and find a song to match.'],
-    ['#act', el => says(el) === 'Close' ? 'Close this page and go back.' : 'Find something to add to your universe, or create your own star.'],
+    ['#act', el => says(el) === 'Close' ? 'Close this page and go back.' : 'Look up a song or a book, or make a star for a memory like your first concert.'],
     ['[data-cat]', el => CATEGORY[el.dataset.cat]],
     ['[data-re]', 'Bring the whole map back to the middle.'],
     ['[data-pause]', el => says(el) === 'Play' ? 'Let your universe turn again.' : 'Stop your universe from turning.'],
@@ -36,7 +36,7 @@ const Guide = (() => {
     ['.side [data-q]', 'Get a different question to write about.'],
     ['[data-fr]', 'Read your note again for new keywords.'],
     ['[data-ew]', 'Add or remove keywords yourself.'],
-    ['[data-look]', 'Look up the facts about this star again.'],
+    ['[data-look]', 'Look up the facts about this work again.'],
     ['[data-eds]', 'Choose the edition you read. Its cover comes with it.'],
     ['[data-ed]', el => says(el) === 'Edit Details' ? 'Correct or add details yourself.' : null],
     ['[data-aw]', 'Add a keyword of your own.'],
@@ -47,7 +47,7 @@ const Guide = (() => {
     ['.way [data-later], .side [data-later], .now [data-later]', el => says(el) === 'In Later' ? 'Take this out of Later.' : 'Keep it for another day. It waits on the Collections page.'],
     ['.way [data-no]', 'Skip this one and see fewer like it.'],
     ['.ways [data-next]', 'See three other ways to go from here.'],
-    ['[data-keep]', el => on('open') ? 'Save your changes to this collection.' : says(el) === 'Open its star' ? 'See this song’s details and your notes.' : 'Add this song to your universe.'],
+    ['[data-keep]', el => on('open') ? 'Save your changes to this collection.' : says(el) === 'Open its star' ? 'See this song’s details and your own notes.' : 'Add this song as a star. You’ll find it on the My Universe map.'],
     ['[data-back]', el => on('open') ? 'Go back to the last saved version.' : null],
     ['[data-name]', 'Give this collection a name of your own.'],
     ['.acts [data-more]', 'Put another of your stars in this collection.'],
@@ -61,14 +61,14 @@ const Guide = (() => {
     ['a[href^="#add-"], [data-l]', 'Take this out of Later and add it to your universe.'],
     ['[data-rm]', 'Take this out of Later. You can undo it right after.'],
     ['.kind a[href="#home"]', 'Show every category again.'],
-    ['[data-reset]', 'Clear what you added here and go back to the demo stars.'],
-    ['[data-sort]', 'Switch between newest first and A to Z.'],
+    ['[data-reset]', 'Restore the demo stars. This clears the stars, notes, links and edits you added.'],
+    ['[data-sort]', 'Sort stars by when you added them (newest first) or by title (A to Z).'],
     ['.tabs [data-c]', el => on('archive') ? 'Show only this part of your archive.' : null],
     ['.mood .round', 'Say your mood out loud instead of typing it.'],
     ['.mood .pill', 'Find one song for the mood you wrote.'],
     ['[data-ch]', 'Start again with a different mood.'],
     ['.now [data-next], .right [data-next]', 'Hear about a different song.'],
-    ['#cat', el => el.dataset.at === 'small' ? 'Go back and share a new mood.' : null],
+    ['#cat', el => el.dataset.at === 'small' ? 'Clear your last answer and tell me how you feel now.' : null],
     ['a[href^="#explore-"]', 'Discover works and people connected to this star.'],
     ['a[href^="#star-"]', 'Open this star to see its details and your notes.'],
     ['.tile', 'Take a closer look at this star.']

@@ -124,17 +124,18 @@ anger|anger|emotion|angry|anger|rage\t生气|愤怒`.split('\n').map(l => { cons
 
   /* the demo opens with notes that nobody using it wrote. They are there to be read, and say nothing about this person */
   const sample = id => { const s = Store.s.stars[id], d = SEED.stars[id]; return !!(s && d && d[3] === s.note && !(s.added || []).length); };
+  const journal = id => Store.s.stars[id] || Store.s.drafts?.[id];
   const when = s => s.noteAt || (s.at > 1e12 ? s.at : 0);
   function noteOf(id) {
-    const s = Store.s.stars[id]; if (!s || sample(id)) return []; const gone = (s.removed || []).map(Mind.norm), l = read(s.note).filter(i => !Mind.muted(i.quote) && !gone.some(g => g && (Mind.norm(i.term) === g || g.includes(Mind.norm(i.term)))));
+    const s = journal(id); if (!s || sample(id)) return []; const gone = (s.removed || []).map(Mind.norm), l = read(s.note).filter(i => !Mind.muted(i.quote) && !gone.some(g => g && (Mind.norm(i.term) === g || g.includes(Mind.norm(i.term)))));
     for (const a of s.added || []) for (const i of ideas(a)) if (!l.some(x => x.normalizedConcept === i.c.id)) l.push({normalizedConcept:i.c.id,category:i.c.category,term:i.term,stance:'mention',at:-1,len:0,quote:''}); return l;
   }
 
   /* who this person is in their own words, over all their notes. Built again from what is there now, so a note that is gone leaves nothing behind */
   let kept = null, keptOf = '';
   function profile({now = Date.now()} = {}) {
-    const ids = Store.ids().filter(id => { const s = Store.s.stars[id]; return (s.note.trim() || (s.added || []).length) && !sample(id); }).sort(), key = Math.floor(now/DAY) + JSON.stringify([Store.s.muted,ids.map(id => { const s = Store.s.stars[id]; return [id,s.note,s.added,s.removed,when(s)]; })]); if (key === keptOf) return kept;
-    const map = new Map(); for (const id of ids) { const t = when(Store.s.stars[id]), age = t ? Math.max(0,(now-t)/DAY) : CONFIG.half, fresh = Math.pow(.5,age/CONFIG.half); for (const i of noteOf(id)) { if (!map.has(i.normalizedConcept)) map.set(i.normalizedConcept,{concept:i.normalizedConcept,label:IDEA.get(i.normalizedConcept).label,category:i.category,up:1,down:1,likes:0,dislikes:0,notes:[]}); const c = map.get(i.normalizedConcept); if (i.stance === 'dislike') { c.down *= 1-.7*fresh; c.dislikes++; } else { c.up *= 1-CONFIG.step*CONFIG.say[i.stance]*fresh; if (i.stance === 'like') c.likes++; } c.notes.push({star:id,quote:i.quote,stance:i.stance,fresh:+fresh.toFixed(3)}); } }
+    const ids = [...new Set([...Store.ids(),...Object.keys(Store.s.drafts || {}).filter(id => Store.work(id))])].filter(id => { const s = journal(id); return (s.note.trim() || (s.added || []).length) && !sample(id); }).sort(), key = Math.floor(now/DAY) + JSON.stringify([Store.s.muted,ids.map(id => { const s = journal(id); return [id,s.note,s.added,s.removed,when(s)]; })]); if (key === keptOf) return kept;
+    const map = new Map(); for (const id of ids) { const t = when(journal(id)), age = t ? Math.max(0,(now-t)/DAY) : CONFIG.half, fresh = Math.pow(.5,age/CONFIG.half); for (const i of noteOf(id)) { if (!map.has(i.normalizedConcept)) map.set(i.normalizedConcept,{concept:i.normalizedConcept,label:IDEA.get(i.normalizedConcept).label,category:i.category,up:1,down:1,likes:0,dislikes:0,notes:[]}); const c = map.get(i.normalizedConcept); if (i.stance === 'dislike') { c.down *= 1-.7*fresh; c.dislikes++; } else { c.up *= 1-CONFIG.step*CONFIG.say[i.stance]*fresh; if (i.stance === 'like') c.likes++; } c.notes.push({star:id,quote:i.quote,stance:i.stance,fresh:+fresh.toFixed(3)}); } }
     const list = [...map.values()].map(({up,down,...c}) => { const interest = +(1-up).toFixed(4), against = +(1-down).toFixed(4); return {...c,interest,against,net:+(interest-against).toFixed(4),liking:c.dislikes && against >= interest ? 'dislike' : c.likes ? 'like' : 'unknown'}; }).sort((a,b) => b.net-a.net || b.notes.length-a.notes.length || a.concept.localeCompare(b.concept));
     keptOf = key; return kept = {notes:ids.length,list,of:c => map.has(c) ? list.find(x => x.concept === c) : null,version:VERSION};
   }
