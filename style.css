@@ -329,6 +329,8 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 .h2{font-size:21px;line-height:30px;font-weight:500;letter-spacing:-.03em}
 .h2 .sign{width:19px;height:19px;vertical-align:-3px}
 .lone{display:flex;align-items:center}
+.words button:has(>.sign),[data-look],[data-ed],[data-eds],[data-hidden],.way [data-do]>*{white-space:nowrap}
+@media(max-width:899px){.words>div:first-child{flex-wrap:wrap;row-gap:4px}.way [data-do]{column-gap:16px!important}.way [data-do] .sign{margin-right:5px}}
 .quiet{opacity:.72}.quiet:hover,.quiet:focus-visible{opacity:1}
 .mod{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding-bottom:14px}
 
