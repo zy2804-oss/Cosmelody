@@ -287,3 +287,9 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 /* while a collection has changes that are not confirmed, its buttons stay in view */
 .acts.dirty{position:sticky;bottom:0;z-index:2;margin:0 -32px;padding:56px 32px 24px;background:linear-gradient(transparent,rgba(5,11,12,.94) 45%)}
 @media (max-width:760px){.acts.dirty{margin:0 -20px;padding:48px 20px 18px}}
+
+/* the editions of one book, to choose from */
+.eds{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:18px 16px;margin-top:14px;max-height:420px;overflow:auto;padding:4px}
+.eds button{display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:16px;letter-spacing:0;overflow-wrap:anywhere}
+.eds img{width:100%;aspect-ratio:2/3;object-fit:contain;object-position:0 100%;background:none}
+.eds button:hover .m,.eds button:focus-visible .m{color:var(--t)}

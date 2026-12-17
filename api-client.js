@@ -20,7 +20,8 @@ const Discovery = (() => {
   // custom stars from older journals remain usable locally.
   function rememberPublic(w) {
     if (!supported(w) || catalog.has(w.id) || w.publicRef || Store.s.custom[w.id]) return;
-    if (['Apple Music','Spotify','Open Library','Wikipedia'].includes(w.at) ||
+    // Spotify's developer policy does not allow its content to be given to an AI model.
+    if (['Apple Music','Open Library','Wikipedia'].includes(w.at) ||
         (w.kind === 'Film' && w.out?.[0] === 'Wikipedia' && /^f\d{4}/.test(w.id))) {
       w.publicRef = identity(w);
     }

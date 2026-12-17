@@ -79,6 +79,28 @@ People and works already have stars of their own, so they are never the subject 
 
 In the code, the category is `'Personal Stars'`, the kind is `'Personal star'`, and the address is `#cat-personal-stars`. Stars saved under the earlier name `'Themes'` are renamed when the page opens (`store.js`). Confirmed changes to a collection are kept in `edits` as `{title, drop, add}`.
 
+## Where the facts come from
+
+There are three kinds of links. **Fact** can be checked. **My memory** was made by the user. **Suggested** is a guess, and AI may only ever make this kind.
+
+| Category | Facts | Search and pictures |
+| --- | --- | --- |
+| Music | MusicBrainz: writer, composer, arranger, producer, label. Albums: Wikidata | Apple Music, then Cover Art Archive |
+| Screen | Wikidata: director, writer, cast, camera, score, studio | Wikipedia, and the 13,026 films in `films.js` |
+| Games | Wikidata: developer, publisher, platforms, series | Wikipedia |
+| Books | Wikidata: original title, adaptations. Open Library: first year and editions | Open Library |
+| People | Wikidata: one identity for one person | Wikipedia |
+| Personal Stars | Nothing. They are the user's own | The user's photo |
+
+- **Only a certain match counts.** The director, author or developer has to agree. If not, the star gets no facts rather than wrong ones.
+- **The source is shown** under the details, with a link. When Wikidata gives a detail without a source of its own, the page says so.
+- **What the user typed is never replaced.**
+- **One person is one star.** Adding Wang Fei when Faye Wong is kept asks whether they are the same person.
+- **A book has editions.** The user can choose the one they read, with its own cover.
+- **Spotify is for showing and opening only.** Its developer policy does not allow its content to be given to an AI model, so a star added from a Spotify link is never sent to the API.
+
+All of these answer the page directly and need no key (`facts.js`, and `Search` in `store.js`). TMDB, IGDB, Google Books, Spotify's own API and YouTube need keys, which must never be in this public repository. They would have to be added to `backend/`.
+
 ## The guide cat
 
 A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. One and a half seconds after the last interaction it goes back. It is not on the Personal DJ page, where the same cat is the DJ.
@@ -108,6 +130,7 @@ mind.js               reads notes, finds the people behind works, gives each sug
 guide.js, guide.css   the guide cat that explains controls
 connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library
+facts.js              looks up facts, keeps their source, and finds the editions of a book
 patterns.js           remembers decisions on this device
 ranking.js            scores candidates and picks diverse groups of three
 backend/              loopback host, Worker, model adapter, quotas and public catalogue

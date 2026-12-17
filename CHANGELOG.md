@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed and why.
 
+## Facts with a source, 16 December 2026
+
+- **Every category is looked up now, not only songs.** Films, series, games, albums, books and people get their facts from Wikidata. Songs also get their arranger, label and whether they are a cover, from MusicBrainz. Before, Look up again did nothing for anything but a song.
+- **Facts name their source**, and an uncertain match gives no facts.
+- **One person is one star.** The same person under another spelling is noticed, and the user decides.
+- **My edition**: the user can choose the edition of a book they read, with its cover.
+- **Director and writer are separate** when they are different people. The app used to say that every director also wrote the film.
+- **Stars added from a Spotify link are no longer sent to the AI**, because Spotify's policy does not allow it.
+
 ## The guide cat, 16 December 2026
 
 - A cat at the edge of the screen explains one control at a time, so a new visitor can start without a tutorial. It can be dragged to any edge, closed, or turned off. **Help** in the header brings it back.

@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+
+const script = file => readFileSync(new URL('../'+file,import.meta.url),'utf8');
+const id = q => ({rank:'normal',mainsnak:{datavalue:{value:{id:q}}}});
+const time = y => ({rank:'normal',mainsnak:{datavalue:{value:{time:`+${y}-01-01T00:00:00Z`}}}});
+const entity = (q,label,description,claims = {},aliases = [],pages = 1) => ({id:q,labels:{en:{value:label}},descriptions:{en:{value:description}},
+  aliases:{zh:aliases.map(value => ({value}))},claims,sitelinks:Object.fromEntries(Array.from({length:pages},(_,i) => ['w'+i,{}]))});
+const WORLD = {
+  Q1:entity('Q1','Solaris','1972 film by Andrei Tarkovsky',{P57:[id('Q3')],P58:[id('Q3'),id('Q4')],P577:[time(1972)],P144:[id('Q5')]}),
+  Q2:entity('Q2','Solaris','2002 film by Steven Soderbergh',{P57:[id('Q6')],P577:[time(2002)]}),
+  Q3:entity('Q3','Andrei Tarkovsky','film director'), Q4:entity('Q4','Fridrikh Gorenshtein','writer'),
+  Q5:entity('Q5','Norwegian Wood','novel'), Q6:entity('Q6','Steven Soderbergh','film director'),
+  Q7:entity('Q7','Wang Fei','singer',{P31:[id('Q5h')]},['王菲'],40), Q8:entity('Q8','Wang Fei','footballer',{P31:[id('Q5h')]},[],1)
+};
+for (const q of ['Q7','Q8']) WORLD[q].claims.P31 = [id('Q5')];
+function app(saved) {
+  const calls = [], storage = new Map(); if (saved) storage.set('my-universe-demo-1',JSON.stringify(saved));
+  const fetch = async url => {
+    calls.push(url); const u = new URL(url), a = u.searchParams;
+    if (a.get('action') === 'wbsearchentities') return Response.json({search:Object.values(WORLD).filter(e => e.labels.en.value === a.get('search')).map(e => ({id:e.id}))});
+    if (a.get('action') === 'wbgetentities') return Response.json({entities:Object.fromEntries(a.get('ids').split('|').map(q => [q,WORLD[q]]))});
+    if (u.pathname.endsWith('/editions.json')) return Response.json({entries:[{title:'A book',publishers:['Vintage'],publish_date:'May 2000',languages:[{key:'/languages/eng'}],covers:[12]},{title:'No cover'}]});
+    return new Response('no',{status:404});
+  };
+  const scope = vm.createContext({window:{},Intl,URL,AbortController,setTimeout,clearTimeout,fetch,addEventListener(){},location:new URL('https://example.org/'),
+    document:{currentScript:{dataset:{}},addEventListener(){}},localStorage:{getItem:k => storage.get(k),setItem:(k,v) => storage.set(k,v),removeItem(){}}});
+  for (const f of ['artwork/catalog.js','data.js','library.js','patterns.js','ranking.js','store.js','mind.js','facts.js']) vm.runInContext(script(f),scope,{filename:f});
+  return {...vm.runInContext('const T = id => Store.work(id).title, esc = s => String(s); ({Facts,Store,Find,WORKS})',scope),calls};
+}
+const film = (by,year) => ({id:'t1',title:'Solaris',by,year,kind:'Film',cat:'Screen',genre:[],tags:[],more:{}});
+
+test('the maker decides which work it is, and an uncertain one gets no facts', async () => {
+  const {Facts} = app();
+  assert.equal((await Facts.fill(film('Andrei Tarkovsky','1972'))).wd,'Q1');
+  assert.equal((await Facts.fill(film('Steven Soderbergh',''))).wd,'Q2');
+  assert.equal(await Facts.fill(film('Someone Else','1972')),null);
+  assert.equal(await Facts.fill(film('','')),null);
+});
+test('director and writer are told apart, sources are kept, and what was typed stays', async () => {
+  const {Facts} = app(), w = {...film('Andrei Tarkovsky','1972'),more:{Writer:'Mine'}};
+  Facts.learn(w,await Facts.fill(w));
+  assert.equal(w.more.Director,'Andrei Tarkovsky');
+  assert.equal(w.more.Writer,'Mine');
+  assert.equal(w.src.Wikidata,'https://www.wikidata.org/wiki/Q1');
+  assert.match(Facts.from(w),/Facts from .*Wikidata/);
+});
+test('an adaptation becomes a fact between two works that are known here', async () => {
+  const {Facts,Store,Find} = app(), w = film('Andrei Tarkovsky','1972');
+  Store.add(Store.work('nwbook'),[],{}); Facts.learn(w,await Facts.fill(w));
+  const link = Find.links(w).find(l => l[0] === 'nwbook');
+  assert.equal(link[2],'fact'); assert.match(link[1],/based on it/);
+});
+test('one person is one star: another spelling is asked about, a namesake is not', async () => {
+  const {Facts} = app(), w = {id:'t2',title:'Wang Fei',by:'Singer',year:'',kind:'Person',cat:'People',genre:[],tags:[],more:{}}, f = await Facts.fill(w);
+  assert.equal(f.wd,'Q7'); Facts.learn(w,f);
+  assert.deepEqual({...Facts.twin(w,f.names)},{id:'faye',sure:false});
+  assert.equal(Facts.twin({...w,title:'Nobody Here',aka:'',more:{}},[]),null);
+});
+test('an actor who is kept is linked to the film by its cast', () => {
+  const {Find} = app(), w = {...film('X','1994'),more:{Cast:'Someone, Faye Wong'}};
+  assert.deepEqual([...Find.links(w).find(l => l[0] === 'faye')],['faye','Faye Wong is in it','fact']);
+});
+test('personal stars and things added by hand are never looked up', async () => {
+  const {Facts,Store,calls} = app();
+  assert.equal(await Facts.fill(Store.work('beijing')),null);
+  assert.equal(await Facts.fill({...film('Andrei Tarkovsky','1972'),own:true}),null);
+  assert.equal(calls.length,0);
+});
+test('editions come with a cover, a publisher, a year and a language', async () => {
+  const {Facts} = app(), l = await Facts.editions({id:'bOL1W',title:'A book',by:'',kind:'Book'});
+  assert.equal(l.length,1); assert.equal(l[0].label,'Vintage, 2000, English');
+});

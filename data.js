@@ -50,7 +50,7 @@ Object.entries({after:'50% 62%',chung:'62% 50%',crystal:'50% 30%',dalian:'22% 50
 const FIELDS = {
   Music:['Lyrics','Music','Producer','Album','Label'],
   Screen:['Director, writer','Cast','Camera','Score','Songs in it','Studio','Length','Made in'],
-  Books:['Original title','Language','Translator','Publisher','Music in it'],
+  Books:['My edition','Original title','Language','Translator','Publisher','Music in it'],
   People:['Also known as','Born','Known for'],
   Games:['Developer','Publisher','Platforms','Music in it','Hours I spent'],
   'Personal Stars':['When','My words for it']
