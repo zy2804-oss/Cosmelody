@@ -9,7 +9,7 @@ const project = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const assets = new Set([
   'index.html', 'style.css', 'artwork/catalog.js', 'data.js', 'library.js', 'films.js',
   'store.js', 'mind.js', 'clues.js', 'sky.js', 'motion.js', 'cat.js', 'connections.js',
-  'case-study.js', 'script.js', 'api-client.js', 'patterns.js', 'ranking.js', 'guide.js', 'guide.css', 'facts.js', 'music.js', 'han.js', 'lyrics.js', 'signals.js', 'effects.js'
+  'case-study.js', 'script.js', 'api-client.js', 'patterns.js', 'ranking.js', 'guide.js', 'guide.css', 'facts.js', 'music.js', 'han.js', 'lyrics.js', 'signals.js', 'names.js', 'effects.js'
 ]);
 const types = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -93,6 +93,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.env.PORT || 8793);
   const server = createLocalServer({ env: process.env });
   server.listen(port, '127.0.0.1', () => {
-    console.log('My Universe  http://127.0.0.1:' + server.address().port);
+    console.log('Cosmelody  http://127.0.0.1:' + server.address().port);
   });
 }

@@ -32,7 +32,7 @@ img{display:block}
 .case-path a[aria-current=page]{color:var(--t)}
 .case-heading{font-size:32px;line-height:1.2;letter-spacing:-.04em}
 .case-tagline{margin-top:8px;color:var(--m)}
-.case-actions{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+.case-actions{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
 .case-actions a,.case-actions button{min-height:44px;line-height:44px}
 .case-source{margin-top:8px;color:var(--m);font-size:13px;line-height:22px}
 .case-source summary{cursor:pointer;min-height:32px;line-height:32px}
@@ -69,7 +69,8 @@ img{display:block}
 #fly img{position:absolute;left:0;top:0;object-fit:cover;border-radius:3px;will-change:transform,width,height}
 #top{position:fixed;z-index:5;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:0 32px;padding:18px 32px;line-height:44px;pointer-events:none}
 #top>*{pointer-events:auto}
-.brand{flex:1 1 160px;font-size:20px;font-weight:500;letter-spacing:-.05em}
+.brand{flex:1 1 160px;display:flex;align-items:center;color:#E9F0EE}
+.brand .wordmark{display:block;height:40.6px;width:auto;margin:-9px 0 -8px;overflow:visible}
 #top nav{display:flex;gap:0 36px;font-size:14px;letter-spacing:.055em}
 #top nav a{color:var(--m);white-space:nowrap}
 #top nav a:hover,#top nav a[aria-current]{color:var(--t)}
@@ -395,3 +396,5 @@ h1:focus{outline:0}
   .h2{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.relation.on{transition:none!important}}
+/* Films & TV stays on one line */
+.kind h1{white-space:nowrap}

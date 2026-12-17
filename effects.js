@@ -43,7 +43,7 @@ const Fx = (() => {
   const turns = new WeakMap();
   function replace(el,text) { const n = (turns.get(el) || 0)+1; turns.set(el,n); if (still.matches) { el.textContent = text; return; } el.getAnimations().forEach(a => a.cancel()); const a = el.animate([{opacity:1},{opacity:0}],{duration:170,fill:'forwards'}); a.onfinish = () => { if (turns.get(el) !== n) return; el.textContent = text; a.cancel(); el.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'}); }; }
 
-  const DECODE = '[data-decode], a[href^="#explore-"]', SWEEP = '#top nav a, .brand, .cats button, .tools button, .tabs button, .acts [data-name], .acts [data-more], a[href="#collections"], .kind a', PULL = '#act, [data-connect], [data-add], .now [data-keep]';
+  const DECODE = '[data-decode], a[href^="#explore-"]', SWEEP = '#top nav a, .cats button, .tools button, .tabs button, .acts [data-name], .acts [data-more], a[href="#collections"], .kind a', PULL = '#act, [data-connect], [data-add], .now [data-keep]';
   const enter = (el,e) => { if (el.matches(DECODE)) decode(el); else if (el.matches(PULL)) { if (e) pull(el); } else if (el.matches(SWEEP)) sweep(el); };
   const find = t => t && t.closest && t.closest(DECODE + ',' + PULL + ',' + SWEEP);
   /* one listener for the whole page, so nothing has to be added or taken away when pages change */

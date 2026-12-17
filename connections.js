@@ -31,7 +31,7 @@ function mountConnections(panel, source) {
   function describe(id) {
     const cover = Store.cover(id);
     return `${cover ? coverImg(id,'','cover') : '<i></i>'}
-      <span><strong>${esc(T(id))}</strong><small>${esc([Store.work(id).kind, Store.by(id)].filter(Boolean).join(' · '))}</small></span>`;
+      <span><strong>${esc(T(id))}</strong><small>${esc([Names.kind(Store.work(id).kind), Store.by(id)].filter(Boolean).join(' · '))}</small></span>`;
   }
   function list() {
     const links = near();
@@ -66,7 +66,7 @@ function mountConnections(panel, source) {
       const query = Mind.norm(input.value);
       const matches = ids.filter(id => {
         const w = Store.work(id);
-        return Mind.norm([w.title,w.aka,w.by,w.kind,w.cat].join(' ')).includes(query);
+        return Mind.norm([w.title,w.aka,w.by,w.kind,w.cat,Names.kind(w.kind),Names.cat(w.cat)].join(' ')).includes(query);
       }).sort((a,b) => Number(linked.has(a))-Number(linked.has(b)));
       results.innerHTML = matches.map(id => `<button class="connection-title">${describe(id)}
         <span class="m">${linked.has(id) ? 'Connected · Edit' : 'Select'}</span></button>`).join('') ||
