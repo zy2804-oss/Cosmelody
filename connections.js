@@ -1,10 +1,10 @@
 // The editor lives inside the star page so the map and the journal stay in place.
 function mountConnections(panel, source) {
   const root = $('.connections', panel.el);
-  const types = {mine:'My memory', fact:'Fact', guess:'Suggested'};
+  const types = RELATION;
   root.innerHTML = `<div class="connection-head">
     <button data-list aria-expanded="false"></button>
-    <button class="u" data-connect>+ Connect a star</button>
+    <button data-connect>${sign('link')}Connect a star</button>
   </div><div data-editor hidden></div>`;
   const toggle = $('[data-list]',root);
   const add = $('[data-connect]',root);
@@ -14,7 +14,8 @@ function mountConnections(panel, source) {
   const near = () => Store.near(source);
 
   function count() {
-    toggle.textContent = 'Connections (' + near().length + ')';
+    toggle.innerHTML = `<span class="h2">Connections</span><small>${String(near().length).padStart(2,'0')}</small>`;
+    toggle.setAttribute('aria-label','Connections, ' + near().length);
     toggle.setAttribute('aria-expanded',String(mode !== 'closed'));
   }
   function show(next,html) {
@@ -24,7 +25,8 @@ function mountConnections(panel, source) {
     add.hidden = next === 'search' || next === 'edit';
     editor.hidden = next === 'closed';
     editor.innerHTML = html;
-    Move.rise([...editor.children],0,35);
+    // One short fade for the whole, and nothing after it. What is read here stays where it is.
+    if (!Sky.still.matches) editor.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'});
   }
   function describe(id) {
     const cover = Store.cover(id);
@@ -35,8 +37,8 @@ function mountConnections(panel, source) {
     const links = near();
     show('list',links.map(link => `<div class="connection-item">
       <a class="connection-title" href="#star-${esc(link.id)}">${describe(link.id)}</a>
-      <button class="m l44" aria-label="Edit ${esc(T(link.id))}">Edit</button>
-      <p><span class="soft">${types[link.k]}</span>${link.why ? ' · ' + esc(link.why) : ''}</p>
+      <button class="m l44" aria-label="Edit connection with ${esc(T(link.id))}" title="Edit connection">${sign('pencil')}Edit</button>
+      <p><span class="rel ${link.k}">${types[link.k]}</span>${(link.why || '').trim() ? `<span class="why-line">${esc(link.why.trim())}</span>` : ''}</p>
     </div>`).join('') || '<p class="m">No connections yet. Choose a star you’ve already saved.</p>');
     $$('.connection-item button',editor).forEach((button,index) => {
       button.onclick = () => edit(links[index].id);

@@ -46,17 +46,13 @@ const Move = (() => {
   function swap(el,html,o = {}) { if (still.matches) { el.innerHTML = html; return; } el.innerHTML = html; el.animate([{opacity:0,transform:`translate${o.axis || 'Y'}(${o.by || 10}px)`},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.22,.75,.25,1)'}); }
   function tick(el,to) { const a = +el.textContent || 0; if (a === to) return; if (still.matches || !el.textContent) { el.textContent = to; return; } const s = performance.now(), n = Math.min(900,180+90*Math.abs(to-a)); clearInterval(el.tick); el.tick = setInterval(() => { const u = Math.min(1,(performance.now()-s)/n); el.textContent = Math.round(a+(to-a)*u); if (u === 1) clearInterval(el.tick); },30); }
 
-  /* the menu: letters settle into place, as on the first site */
-  const letters = 'ABCDEFGHJKLMNPQRSTVWXYZ23456789';
-  document.querySelectorAll('[data-scramble]').forEach(label => {
-    let text = label.textContent, raf; const link = label.closest('a'), any = ch => { const c = letters[Math.floor(Math.random()*letters.length)]; return ch === ch.toLowerCase() ? c.toLowerCase() : c; }; label.innerHTML = '<i></i><b></b>'; label.setAttribute('aria-hidden','true');
-    const set = t => { text = t; link.dataset.says = t; label.firstChild.textContent = label.lastChild.textContent = t; link.setAttribute('aria-label',t === t.toUpperCase() ? t.toLowerCase() : t); }; set(text);
-    const run = link.scramble = () => { cancelAnimationFrame(raf); if (still.matches) return; const s = performance.now(), chars = [...text]; let was = -99; const go = now => { const e = now-s; if (e >= 200) { label.lastChild.textContent = text; return; } if (e-was >= 32) { const done = Math.floor(e/200*chars.length); label.lastChild.textContent = chars.map((ch,i) => i < done || ch === ' ' ? ch : any(ch)).join(''); was = e; } raf = requestAnimationFrame(go); }; go(s); };
-    /* the same place can say something else: the new words settle in the same way */
-    link.write = t => { if (t === text) return; cancelAnimationFrame(raf); set(t); run(); };
-    link.addEventListener('pointerenter',e => e.pointerType !== 'touch' && run()); link.addEventListener('click',run); link.addEventListener('focus',() => link.matches(':focus-visible') && run());
+  /* a menu item keeps its words still. The one on the right says Add New Star or Close, and changes where it stands */
+  document.querySelectorAll('#top [data-word]').forEach(label => {
+    const link = label.closest('a'); let text = label.textContent;
+    const set = t => { text = t; link.dataset.says = t; link.setAttribute('aria-label',t === t.toUpperCase() ? t.toLowerCase() : t); }; set(text);
+    link.write = t => { if (t === text) return; set(t); Fx.replace(label,t); };
   });
   /* something was kept: its cover goes up into the menu item that now holds it */
-  function toNav(name,id,from) { const a = document.querySelector('[data-nav=' + name + ']'), b = box(a); if (!from || !b) return; fly('nav-' + id,{src:Store.cover(id) || 'artwork/sky/star.png',from,to:() => ({x:b.x,y:b.y,w:14,h:14}),dur:950,fade:'out',done:() => a.scramble()}); }
+  function toNav(name,id,from) { const a = document.querySelector('[data-nav=' + name + ']'), b = box(a); if (!from || !b) return; fly('nav-' + id,{src:Store.cover(id) || 'artwork/sky/star.png',from,to:() => ({x:b.x,y:b.y,w:14,h:14}),dur:950,fade:'out',done:() => Fx.pulse(a)}); }
   return {velocity,fly,box,inView,rise,title,reveal,rules,leave,flip,swap,tick,toNav,flights};
 })();

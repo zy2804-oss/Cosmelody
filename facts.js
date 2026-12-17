@@ -127,11 +127,13 @@ const Facts = (() => {
     if (w.cat === 'Personal Stars' || w.own) return null;
     let f = null;
     /* Apple Music says what the song is, MusicBrainz who made it. The earliest year is MusicBrainz's to say */
-    const a = w.cat === 'Music' ? await Music.match(w,signal).catch(() => null) : null;
-    if (w.kind === 'Song') { const s = await Search.fill(w,signal).catch(() => w); f = s === w ? null : {more:s.more,year:s.year,genre:s.genre,src:s.src || {},loose:[],names:[],img:s.img}; }
+    let lost = null; const miss = e => { lost = e; return null; }, a = w.cat === 'Music' ? await Music.match(w,signal).catch(miss) : null;
+    if (w.kind === 'Song') { const s = await Search.fill(w,signal).catch(e => { lost = e; return w; }); f = s === w ? null : {more:s.more,year:s.year,genre:s.genre,src:s.src || {},loose:[],names:[],img:s.img}; }
     else f = await wikidata(w,signal).catch(e => { if (a) return null; throw e; });
     if (a) { f = f || {more:{...w.more},year:w.year || a.year,genre:[],src:{},loose:[],names:[]}; f = {...f,img:a.img || f.img,genre:a.genre ? [a.genre] : f.genre,year:f.year || a.year,more:{...(a.album && w.kind === 'Song' ? {Album:a.album} : {}),...f.more},src:{'Apple Music':a.url,...f.src},listen:a.url}; }
     if (w.at === 'Open Library' || /^b/.test(w.id) && w.kind === 'Book') { const u = w.out && w.out[1]; f = f || {more:{},loose:[],names:[],year:'',genre:[],src:{}}; if (u) f.src['Open Library'] = u; }
+    /* nothing found and nothing reached are two different answers */
+    if (!f && lost) throw lost;
     if (f) f.ties = ties(w,f.more);
     return f;
   }

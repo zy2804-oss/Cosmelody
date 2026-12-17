@@ -46,9 +46,7 @@ img{display:block}
 #top nav a:hover,#top nav a[aria-current]{color:var(--t)}
 #top nav small{font-size:11px;letter-spacing:.02em;margin-left:8px}
 .act{flex:1 1 160px;text-align:right}
-[data-scramble]{position:relative;display:inline-block}
-[data-scramble] i{visibility:hidden;font-style:normal}[data-scramble] b{position:absolute;left:0;top:0;font-weight:400;white-space:nowrap}
-.act [data-scramble]{white-space:nowrap}.act [data-scramble] b{left:auto;right:0}
+#top [data-word]{display:inline-block;white-space:nowrap}
 #toast{position:fixed;z-index:6;left:50%;top:78px;display:flex;gap:24px;padding:12px 22px;border-radius:24px;background:#16211F;max-width:calc(100% - 40px);white-space:nowrap;transform:translate(-50%,-70px);opacity:0;transition:transform .55s var(--out),opacity .35s;visibility:hidden}
 #toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 
@@ -253,7 +251,9 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 .connection-head,.connection-search,.connection-title { display:flex; align-items:center; gap:16px }
 .connection-head { justify-content:space-between; min-height:54px }
 .connection-head button { min-height:44px }
-.connection-head [data-list]::after { content:'＋'; color:var(--m); margin-left:9px }
+.connection-head [data-list] { display:flex; align-items:baseline; gap:10px }
+.connection-head [data-list] small { font-size:14px; color:var(--m); font-variant-numeric:tabular-nums }
+.connection-head [data-list]::after { content:'＋'; color:var(--m) }
 .connection-head [aria-expanded=true]::after { content:'−' }
 .connection-head [data-connect] { color:var(--glow) }
 .connections + .note { margin-top:30px }
@@ -264,7 +264,8 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 .connection-title small { display:block; font-size:14px; color:var(--m) }
 .connection-title > :last-child:not(:nth-child(2)) { margin-left:auto; flex:none }
 .connection-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 12px; border-top:1px solid var(--line); padding:15px 0 }
-.connection-item p { grid-column:1/-1; padding-left:58px; overflow-wrap:anywhere; white-space:pre-wrap }
+.connection-item p { grid-column:1/-1; padding-left:58px; overflow-wrap:anywhere; font-size:16px; line-height:24px }
+.connection-item .why-line { display:block; margin-top:2px; white-space:pre-wrap }
 .connection-results { max-height:min(34vh,320px); overflow:auto; scrollbar-width:thin }
 .connection-results button { width:100%; padding:10px 4px; border-bottom:1px solid var(--line) }
 .connection-results button:hover strong,.connection-item a:hover strong { color:var(--glow) }
@@ -293,3 +294,66 @@ a.tr:hover .th>*:nth-child(1){transform:translate(-5px,-2px) rotate(-2deg)}a.tr:
 .eds button{display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:16px;letter-spacing:0;overflow-wrap:anywhere}
 .eds img{width:100%;aspect-ratio:2/3;object-fit:contain;object-position:0 100%;background:none}
 .eds button:hover .m,.eds button:focus-visible .m{color:var(--t)}
+
+/* ------------------------------------------------------------------ reading, writing and small answers */
+.sign{display:inline-block;width:17px;height:17px;margin-right:8px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .36s var(--out)}
+.h2{font-size:21px;line-height:30px;font-weight:500;letter-spacing:-.03em}
+.h2 .sign{width:19px;height:19px;vertical-align:-3px}
+.lone{display:flex;align-items:center}
+.quiet{opacity:.72}.quiet:hover,.quiet:focus-visible{opacity:1}
+.mod{display:flex;align-items:baseline;justify-content:space-between;gap:24px;padding-bottom:14px}
+
+/* what the page asks is quieter than what is written above it */
+.muse{margin-top:18px}
+.muse>div{display:flex;align-items:center;justify-content:space-between;gap:24px;font-size:14px}
+.muse .sign{color:#C9BFE8}
+.muse button{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-8px -12px -8px 0;color:var(--m)}
+.muse button .sign{margin:0;color:inherit}
+.muse p{max-width:640px;min-height:24px;font-size:17px;line-height:24px;font-style:italic;color:#B4BFBC}
+
+/* the three kinds of link. The word always says which one it is, the line and the colour only help */
+.rel{display:inline-flex;align-items:center;gap:9px;font-size:14px;line-height:22px;color:#D3DFE3}
+.rel::before{content:'';flex:none;width:20px;border-top:1.5px solid currentColor}
+.rel.mine{color:#E3CE9F}
+.rel.guess{color:#C4B8E8}.rel.guess::before{border-top-style:dashed}.rel.guess::after{content:'✦';font-size:10px}
+
+/* the one place where a link on the map is explained. It does not follow the line, the stars or the pointer */
+.relation{position:absolute;left:50%;bottom:66px;width:min(620px,calc(100% - 64px));margin-left:calc(min(620px,100% - 64px)/-2);text-align:center;font-size:16px;line-height:24px;overflow-wrap:anywhere;opacity:0;pointer-events:none;text-shadow:0 0 12px var(--bg),0 0 4px var(--bg)}
+.relation.on{opacity:1;transition:opacity .14s ease-out}
+.relation b{font-size:18px;font-weight:500;letter-spacing:-.03em}
+.relation .rel{display:flex;justify-content:center}
+.relation .why-line{display:block}
+
+/* explore: few words, each in its own place */
+.way .place{font-size:13px;line-height:20px}.way .place b{margin-right:8px;font-weight:400;color:var(--t);font-variant-numeric:tabular-nums}
+.way dl{display:flex;flex-wrap:wrap;gap:0 28px;margin:6px 0 0;font-size:14px;line-height:22px}
+.way dl div{display:flex;gap:10px;min-width:0}.way dt{flex:none;color:#8E9A97}.way dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.way p>.m:first-child{display:block;font-size:13px;line-height:20px;color:#8E9A97}
+.way p{margin:6px 0 4px}
+.ways [data-next]{display:flex;align-items:center}
+
+/* collections that were put away */
+[data-away]{padding:0 0 22px}
+[data-away] h3{margin:0;padding:6px 0 10px;font:inherit}
+.put{flex-wrap:nowrap;padding:12px 0}.put b{display:block;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.03em}
+h1:focus{outline:0}
+
+/* answers to a pointer */
+.sweep{-webkit-text-fill-color:transparent;background:linear-gradient(100deg,var(--t) 0 46%,#fff 50%,var(--dim) 54% 100%) 100% 0/300% 100% no-repeat;-webkit-background-clip:text;background-clip:text}
+#act{position:relative}
+.aura{position:absolute;inset:4px -26px;border-radius:50%;background:radial-gradient(closest-side,rgba(160,222,214,.34),transparent);opacity:0;pointer-events:none;transition:opacity .22s,transform .38s var(--out)}
+#act:not([data-says=Close]):is(:hover,:focus-visible) .aura{opacity:1}
+#act [data-word]{position:relative}
+.grain{position:absolute;border-radius:50%;background:#dff3ef}
+:is([data-ed],.connection-item button):is(:hover,:focus-visible) .sign{transform:rotate(-8deg) translateY(-1px)}
+/* where we are: a small star under the word, outside the line of text */
+#top nav a{position:relative}
+#top nav a::after{content:'';position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:2px;background:var(--t);box-shadow:0 0 8px 2px rgba(190,226,230,.6);opacity:0;transition:opacity .25s}
+#top nav a[aria-current]::after{opacity:1}
+@media(max-width:899px){
+  #top nav a::after{bottom:0}
+  .relation{bottom:140px;width:calc(100% - 40px);left:20px;margin-left:0}
+  .way dl{flex-direction:column}
+  .h2{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){.relation.on{transition:none!important}}

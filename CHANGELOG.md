@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what changed and why.
 
+## Easier to read, easier to undo, 17 December 2026
+
+- **The map no longer writes why stars are linked.** The words were drawn again in every frame and moved with the lines. Rest the pointer on a line or tap it, and the reason appears once, in one fixed place. Escape, dragging, zooming or leaving clears it.
+- **Connections are read one by one**: name, who made it, what kind of link, and why. Facts, memories and suggestions differ in word, colour and line.
+- **Let it go can be taken back.** It hides a collection, offers Undo, and keeps it under Hidden collections with Restore. Collections that were hidden before this version are there too.
+- **Details without a value are not shown**, with their label and spacing. Edit Details and Look up again are always there. A lookup that reached nobody says so and can be tried again.
+- **My Notes come first**, and the question under them changes without touching the note.
+- **Explore says what rests on what**: category, relation, path and the reason. Nothing about the order of the stars changed.
+- **One kind of motion for each kind of control** (`effects.js`), played once, and none with reduced motion.
+
 ## Recommendation engine, 17 December 2026
 
 - **Works that nothing led to before can be found**, when they share an idea with the user's notes or with a song's lyrics.

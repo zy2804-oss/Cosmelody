@@ -96,7 +96,8 @@ What differs is who makes it. Neither turns into the other.
 2. The system looks for a clue that returns: a place, a time, a mood, a scene, a sound, or a part of the user's own life.
 3. When at least five different stars share it, a collection appears. Each star shows why it belongs: the user's own words, or a fact.
 4. The user can rename it, and remove or add stars. These are only tried out until **Confirm changes** is pressed. Leaving without it offers to save them.
-5. A collection that was corrected by hand stays, even when fewer than five stars are left in it. One that was let go does not come back.
+5. A collection that was corrected by hand stays, even when fewer than five stars are left in it. 
+6. Let it go hides a collection and nothing else. Undo is offered at once, and Hidden collections on the same page keeps every one that was hidden, with Restore beside it, also after the page is loaded again. A name and stars that were changed by hand come back as they were. A star that was deleted in the meantime does not.
 
 ![A collection](docs/collection.jpg)
 
@@ -170,7 +171,8 @@ backend/              loopback host, Worker, model adapter, quotas and public ca
 tests/                automated API, storage, privacy and ranking checks
 clues.js              finds collections
 sky.js                the sphere and its camera
-motion.js             covers that travel between pages, text, menu letters
+motion.js             covers that travel between pages, text
+effects.js            the small answers to a pointer, a key or a press
 cat.js                the DJ cat's movement
 docs/                 screenshots for this file
 v1/                   the first version
