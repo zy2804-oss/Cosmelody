@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed and why.
 
+## One name for one thing, 17 December 2026
+
+- **The same idea has the same name on every page** (`names.js`). Films & TV is the category, Film and TV Series are the kinds, Drama is only a genre. The person who wrote the music is the Composer in the details and in Explore. Stars are connected, never linked. Hide collection, Hidden collections and Restore now belong together. What is stored has not changed.
+- **The Love Story example is off the first page**, with its star. Its data and pages stay, and one setting brings it back.
+- **Explore no longer lists Sources on its cards.** They opened below the edge of the window and looked as if nothing happened. They are still on the star's own page.
+
 ## Easier to read, easier to undo, 17 December 2026
 
 - **The map no longer writes why stars are linked.** The words were drawn again in every frame and moved with the lines. Rest the pointer on a line or tap it, and the reason appears once, in one fixed place. Escape, dragging, zooming or leaving clears it.

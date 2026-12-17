@@ -73,7 +73,7 @@ Run `node --test tests/*.test.mjs` for automated checks with mocked external ser
 
 ## Category focus
 
-Open [Screen](http://127.0.0.1:8793/#cat-screen) and select Chungking Express. Hover over a different star to preview its connections. Move away to restore the selection. Click or tap a star twice to select it and then open its journal. Close the journal to resume exploring. Click empty space to clear the selection or choose the active category again to return to the full map.
+Open [Films & TV](http://127.0.0.1:8793/#cat-screen) and select Chungking Express. Hover over a different star to preview its connections. Move away to restore the selection. Click or tap a star twice to select it and then open its journal. Close the journal to resume exploring. Click empty space to clear the selection or choose the active category again to return to the full map.
 
 The map and visual settings live in `sky.js`. Navigation, category controls and selection live in `script.js`.
 
@@ -87,8 +87,8 @@ What differs is who makes it. Neither turns into the other.
 | What it is | A star on the map, and one of the six categories | A group of stars, on the Collections page. Not a star |
 | How | Add New Star, then **Make a personal star** (the other choice there is **Find New Star**, for works and people) | A shared clue is found |
 | Needs | Only a name | At least five different stars that share the clue |
-| The user's part | Writes it, like a journal entry | Renames it, removes or adds a star, or lets it go |
-| Confirm means | Place it in my sky | Save my changes |
+| The user's part | Writes it, like a journal entry | Renames it, removes or adds a star, or hides it |
+| Confirm means | Add to my universe | Save my changes |
 
 **A personal star** is anything from the user's own life, such as a place or a feeling. It has no types to choose from. Nothing is looked up for it. It opens, links and explores like any other star. It is never sent to the OpenAI API: its suggestions come from the visitor's own notes and the facts in the app.
 
@@ -101,7 +101,7 @@ What differs is who makes it. Neither turns into the other.
 3. When at least five different stars share it, a collection appears. Each star shows why it belongs: the user's own words, or a fact.
 4. The user can rename it, and remove or add stars. These are only tried out until **Confirm changes** is pressed. Leaving without it offers to save them.
 5. A collection that was corrected by hand stays, even when fewer than five stars are left in it. 
-6. Let it go hides a collection and nothing else. Undo is offered at once, and Hidden collections on the same page keeps every one that was hidden, with Restore beside it, also after the page is loaded again. A name and stars that were changed by hand come back as they were. A star that was deleted in the meantime does not.
+6. Hide collection hides it and nothing else. Undo is offered at once, and Hidden collections on the same page keeps every one that was hidden, with Restore beside it, also after the page is loaded again. A name and stars that were changed by hand come back as they were. A star that was deleted in the meantime does not.
 
 ![A collection](docs/collection.jpg)
 
@@ -116,7 +116,7 @@ There are three kinds of links. **Fact** can be checked. **My memory** was made 
 | Category | Facts | Search and pictures |
 | --- | --- | --- |
 | Music | Apple Music: title, album, year, genre. MusicBrainz: writer, composer, arranger, producer, label. Albums: also Wikidata | Apple Music, then Spotify for albums, then Cover Art Archive |
-| Screen | Wikidata: director, writer, cast, camera, score, studio | Wikipedia, and the 13,026 films in `films.js` |
+| Films & TV (stored as `Screen`) | Wikidata: director, writer, cast, camera, score, studio | Wikipedia, and the 13,026 films in `films.js` |
 | Games | Wikidata: developer, publisher, platforms, series | Wikipedia |
 | Books | Wikidata: original title, adaptations. Open Library: first year and editions | Open Library |
 | People | Wikidata: one identity for one person | Musicians: Spotify, then Wikipedia. Others: Wikipedia |
@@ -152,6 +152,7 @@ The words for each control are the `TIPS` list at the top of `guide.js`. When a 
 index.html            the page
 style.css             how it looks
 script.js             the pages and what happens on them
+names.js              what every category, kind, detail and genre is called on the page
 data.js               the first works, how they relate, and the wording
 artwork/              pictures
   catalog.js          which picture each first work uses, and where it came from

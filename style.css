@@ -32,7 +32,7 @@ img{display:block}
 .case-path a[aria-current=page]{color:var(--t)}
 .case-heading{font-size:32px;line-height:1.2;letter-spacing:-.04em}
 .case-tagline{margin-top:8px;color:var(--m)}
-.case-actions{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+.case-actions{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
 .case-actions a,.case-actions button{min-height:44px;line-height:44px}
 .case-source{margin-top:8px;color:var(--m);font-size:13px;line-height:22px}
 .case-source summary{cursor:pointer;min-height:32px;line-height:32px}
@@ -395,3 +395,5 @@ h1:focus{outline:0}
   .h2{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.relation.on{transition:none!important}}
+/* Films & TV stays on one line */
+.kind h1{white-space:nowrap}

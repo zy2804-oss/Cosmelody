@@ -20,8 +20,9 @@ Each of the eight edges stores a stable ID, source and target IDs, relation type
 
 ## Behaviour and storage
 
-- The homepage offers a public example star without adding it to the visitor's saved stars. Map counts include the visible example; Archive counts only saved stars.
-- The song's first Explore cards are Letters to Juliet, Romeo and Juliet and Taylor Swift. Nathan Chapman and Fearless remain in More connections. Every card has Open and Explore, including saved targets.
+- **The example on the homepage is put away for now** (17 December 2026), with its star on the map. Set `featured` to `true` in `case-study.js` to bring both back. Nothing else about it changed.
+- When it is shown, the homepage offers a public example star without adding it to the visitor's saved stars. Map counts include the visible example; Archive counts only saved stars.
+- The song's first Explore cards are Letters to Juliet, Romeo and Juliet and Taylor Swift. Nathan Chapman and Fearless remain in More connections. Every card has Open and Explore, including saved targets. Sources are read on the star's own page, under Explore connections, and not on the cards in Explore.
 - Browsing any known work's detail or Explore page no longer requires saving it. Ordinary recommendations still use the existing unified engine; the seven example identities use their cited public graph. Opening Explore does not record positive taste feedback.
 - Unsaved notes are private local drafts under `Store.s.drafts`. Only typing creates a draft; browsing adds no notes, favorites or personal links. Draft notes use the existing local note-analysis rules, independently of saving. Adding explicitly carries the draft into the saved journal. Adding an already saved star never resets it.
 - Example music keeps a generated title cover instead of querying for a potentially different recording's sleeve. Cited example facts are not automatically replaced by online lookups. Existing user photos, corrections, custom metadata and manual links are retained.
