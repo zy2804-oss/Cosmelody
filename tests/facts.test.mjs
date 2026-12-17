@@ -63,6 +63,12 @@ test('an actor who is kept is linked to the film by its cast', () => {
   const {Find} = app(), w = {...film('X','1994'),more:{Cast:'Someone, Faye Wong'}};
   assert.deepEqual([...Find.links(w).find(l => l[0] === 'faye')],['faye','Faye Wong is in it','fact']);
 });
+test('a portrait belongs to the right person, or there is none', async () => {
+  const {Facts} = app(), who = (title,by) => ({id:'t3',title,by,kind:'Person',cat:'People',more:{}});
+  WORLD.Q7.claims.P18 = [{rank:'normal',mainsnak:{datavalue:{value:'Wang Fei.jpg'}}}];
+  assert.equal(await Facts.portrait(who('Wang Fei','Singer')),'https://commons.wikimedia.org/wiki/Special:FilePath/Wang%20Fei.jpg?width=500');
+  assert.equal(await Facts.portrait(who('Wang Fei','Novelist')),'');
+});
 test('personal stars and things added by hand are never looked up', async () => {
   const {Facts,Store,calls} = app();
   assert.equal(await Facts.fill(Store.work('beijing')),null);

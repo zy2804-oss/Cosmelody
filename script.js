@@ -426,6 +426,8 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
       $$('[data-i]',box).forEach(b => b.onclick = () => choose(list[b.dataset.i],$('img',b))); $$('[data-m]',box).forEach(b => b.onclick = () => go('star-' + b.dataset.m)); $$('[data-c]',box).forEach(b => b.onclick = () => { ADD.cat = b.dataset.c; full = false; paint(true); }); const f = $('[data-full]',box); if (f) f.onclick = () => { full = true; paint(); };
       const a = $('[data-ask]',box); if (a) a.onclick = askClaude; $$('[data-k]',box).forEach(b => b.onclick = () => { const w = own(url ? 'New star' : t,b.dataset.k); if (url) w.out = ['Link',t]; choose(w); });
       if (anim) Move.rise($$('.hit,h2,.tabs,.kinds',box),0,24);
+      /* what is shown without a picture gets one, once the search has settled */
+      if (net === 'done') list.slice(0,few).filter(w => !w.img && w.cat !== 'Personal Stars').forEach(w => Pics.find(w).then(ok => { const i = ok && box.isConnected && $(`.hit [data-cover="${CSS.escape(w.id)}"]`,box); if (i) i.src = w.img; }));
     };
     const askClaude = async () => { const t = q.trim(), c = new AbortController(); ctl && ctl.abort(); ctl = c; claude = 'looking'; net = 'done'; paint(); try { const l = await Mind.find(t,c.signal); if (c !== ctl) return; asked = l; claude = l.length ? 'done' : 'failed'; ADD.cat = 'All'; } catch (e) { if (c !== ctl) return; claude = 'failed'; } paint(true); };
     const look = () => {

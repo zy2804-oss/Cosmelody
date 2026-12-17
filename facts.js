@@ -43,6 +43,7 @@ const Facts = (() => {
   const names = e => [...new Set([...Object.values(e.labels || {}).map(x => x.value),...Object.values(e.aliases || {}).flat().map(x => x.value)])];
   async function entities(list,props,signal) { const out = {}; for (let i = 0; i < list.length; i += 45) Object.assign(out,(await ask(API + 'action=wbgetentities&props=' + encodeURIComponent(props) + '&languages=' + encodeURIComponent(MANY.join('|')) + '&ids=' + encodeURIComponent(list.slice(i,i+45).join('|')),signal)).entities || {}); return out; }
 
+  const TRADES = [/\b(singer|songwriter|musician|musical artist|rapper|composer|lyricist|producer|pianist|guitarist|vocalist|dj)\b/i,/\b(actor|actress)\b/i,/\b(writer|novelist|author|poet|essayist)\b/i,/\b(director|filmmaker|screenwriter)\b/i,/\b(band|boyband|group|duo|trio)\b/i];
   /* which Wikidata entry is this work? No answer is better than a wrong one */
   async function identify(w,signal) {
     const K = KIND[w.kind], page = /^w(\d+)$/.exec(w.id); if (!K) return null;
@@ -52,11 +53,10 @@ const Facts = (() => {
     const found = (l.search || []).map(x => x.id); if (!found.length) return null;
     const all = Object.values(await entities(found,'claims|labels|aliases|descriptions|sitelinks',signal)).filter(e => names(e).some(n => norm(n) === norm(title)));
     if (w.kind === 'Person') {
-      const people = all.filter(e => ids(e,'P31').includes('Q5') || /\b(band|group|duo|trio)\b/i.test((e.descriptions?.en || {}).value || ''));
-      const job = String(w.by || '').toLowerCase().match(/[a-z]{5,}/g) || [], fits = people.filter(e => job.some(j => ((e.descriptions?.en || {}).value || '').toLowerCase().includes(j)));
-      if (fits.length === 1 || people.length === 1) return fits[0] || people[0];
-      /* namesakes: only when one of them is far better known, with five times the Wikipedia pages */
-      const known = e => Object.keys(e.sitelinks || {}).length, [a,b] = (fits.length ? fits : people).sort((a,b) => known(b)-known(a)); return a && known(a) > 9 && known(a) >= known(b)*5 ? a : null;
+      /* the same line of work, then far better known than any namesake: three times the Wikipedia pages */
+      const jobs = TRADES.filter(t => t.test(w.by || '')), pages = e => Object.keys(e.sitelinks || {}).length;
+      const fits = all.filter(e => jobs.some(t => t.test((e.descriptions?.en || {}).value || ''))).sort((a,b) => pages(b)-pages(a)), [a,b] = fits;
+      return a && (!b || (pages(a) > 9 && pages(a) >= pages(b)*3)) ? a : null;
     }
     const right = all.filter(e => K.is.test((e.descriptions?.en || {}).value || '')), makers = [...new Set(right.flatMap(e => K.maker.flatMap(p => ids(e,p))))];
     const who = makers.length ? await entities(makers,'labels|aliases',signal) : {}, by = Mind.split(String(w.by || '').replace(/\s+and\s+|\s*&\s*/g,',')).map(norm).filter(Boolean);
@@ -81,6 +81,14 @@ const Facts = (() => {
     const out = {more,loose,wd:e.id,names:names(e),year:w.kind === 'Person' ? '' : year(e),genre:ids(e,'P136').slice(0,2).map(name).filter(g => g && !/ with | about /.test(g)).map(g => cap(g.replace(/ (film|novel|video game|fiction)$/i,''))),src:{Wikidata:WD + 'wiki/' + e.id}};
     if (w.kind === 'Person') out.genre = [];
     return out;
+  }
+
+  /* a face for a person, only when it is certainly them */
+  async function portrait(w,signal) {
+    const e = await identify(w,signal); if (!e) return ''; const file = live(e,'P18').map(value)[0], page = ((e.sitelinks || {}).enwiki || {}).title;
+    if (file) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=500'; if (!page) return '';
+    const j = await ask('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=500&pilicense=any&titles=' + encodeURIComponent(page),signal);
+    return ((Object.values((j.query || {}).pages || {})[0] || {}).thumbnail || {}).source || '';
   }
 
   /* ---------------------------------------------------------------- one person, one star */
@@ -154,5 +162,5 @@ const Facts = (() => {
     box.innerHTML = `<p class="m">Which one did I read? ${l.length} with a cover, from Open Library</p><div class="eds">${l.map((e,i) => `<button data-ed-i="${i}"><img src="${esc(e.small)}" alt="" loading="lazy"><span class="m">${esc(e.title === w.title ? e.label : e.title + '. ' + e.label)}</span></button>`).join('')}</div>`;
     box.querySelectorAll('[data-ed-i]').forEach(b => b.onclick = () => { box.hidden = true; box.innerHTML = ''; done(l[b.dataset.edI]); });
   }
-  return {fill,learn,from,twin,credited,editions,choose,identify};
+  return {fill,portrait,learn,from,twin,credited,editions,choose,identify};
 })();

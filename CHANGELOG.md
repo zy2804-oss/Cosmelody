@@ -7,6 +7,7 @@ Newest first. Each entry says what changed and why.
 - **Every category is looked up now, not only songs.** Films, series, games, albums, books and people get their facts from Wikidata. Songs also get their arranger, label and whether they are a cover, from MusicBrainz. Before, Look up again did nothing for anything but a song.
 - **Facts name their source**, and an uncertain match gives no facts.
 - **One person is one star.** The same person under another spelling is noticed, and the user decides.
+- **Portraits in search results.** People in the app's own shelf now get a picture while searching, not only after they are opened. BIGBANG no longer shows the Norwegian band of the same name.
 - **My edition**: the user can choose the edition of a book they read, with its cover.
 - **Director and writer are separate** when they are different people. The app used to say that every director also wrote the film.
 - **Stars added from a Spotify link are no longer sent to the AI**, because Spotify's policy does not allow it.
