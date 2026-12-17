@@ -11,6 +11,8 @@ const Mind = (() => {
   const personId = name => { const k = norm(name), l = Object.values(all()).find(w => w.kind === 'Person' && (norm(w.title) === k || norm(w.title).startsWith(k) || k.startsWith(norm(w.title)) && norm(w.title).length > 5)); return l && l.id; };
   const did = roles => { const v = roles.map(r => ROLES[r][1]), songs = roles.includes('Lyrics') && roles.includes('Music'); const l = songs ? ['wrote',...roles.filter(r => r !== 'Lyrics' && r !== 'Music').map(r => ROLES[r][1])] : v; return [...new Set(l)].join(' and '); };
   /* someone with no page yet gets one, made of what they did here */
+  /* the jobs someone did on both, with “Director, writer” read as two */
+  const shared = (a,b) => { const two = l => l.flatMap(r => r === 'Director, writer' ? ['Director','Writer'] : [r]), l = two(a).filter(r => two(b).includes(r)); return l.includes('Director') && l.includes('Writer') ? ['Director, writer',...l.filter(r => r !== 'Director' && r !== 'Writer')] : l; };
   const person = (name,roles) => { const id = personId(name); if (id) return id; const p = 'q' + norm(name).slice(0,24); if (!WORKS[p] && !S().custom[p]) WORKS[p] = {id:p,title:name,by:ROLES[roles[0]][0].replace('The ','').replace(/^./,c => c.toUpperCase()),year:'',kind:'Person',cat:'People',genre:[],tags:[],more:{},out:null,line:'',img:'',made:true}; return p; };
 
   const muted = q => (S().muted || []).includes(q);
@@ -27,9 +29,9 @@ const Mind = (() => {
     facts.forEach(f => { const t = Store.work(f.id); put({id:f.id,say:f.say,head:f.h || (t && t.kind === 'Person' ? 'The person' : 'Straight from ' + w.title),rank:t && t.kind === 'Person' ? 1.5 : 1}); });
     behind.forEach((h,i) => { const roleName = ROLES[h.roles.find(r => r === 'Producer') || h.roles[0]][0], mine = h.share.filter(x => Store.has(x.id));
       put({id:h.pid,head:roleName,say:cap(short(h.name)) + ' ' + did(h.roles) + ' ' + (mine.length ? 'both this and ' + T(mine[0].id) : w.title) + '.',rank:h.share.length ? 2 : 5+i});
-      h.share.forEach((x,j) => put({id:x.id,head:'Through ' + roleName.toLowerCase(),via:[h.pid],say:cap(short(h.name)) + ' ' + did(x.h.roles) + ' this one too.',rank:3+j*.5})); });
+      h.share.forEach((x,j) => put({id:x.id,head:'Through ' + roleName.toLowerCase(),via:[h.pid],say:cap(short(h.name)) + ' ' + (shared(x.h.roles,h.roles).length ? did(shared(x.h.roles,h.roles)) + ' this one too.' : did(h.roles) + ' ' + w.title + ', and ' + did(x.h.roles) + ' this one.'),rank:3+j*.5})); });
     /* a person: what they made that is not here yet */
-    if (w.kind === 'Person') for (const id in works) { const h = [...hands(id)].find(([k]) => k === norm(w.title) || norm(w.title).startsWith(k) || k.startsWith(norm(w.title)))?.[1], by = split(works[id].by).some(n => norm(n) === norm(w.title)); if (h) put({id,head:'Made by ' + w.title,say:cap(w.title) + ' ' + did(h.roles) + ' this.',rank:2}); else if (by) put({id,head:'By ' + w.title,say:'',rank:2.5}); }
+    if (w.kind === 'Person') for (const id in works) { const h = [...hands(id)].find(([k]) => k === norm(w.title) || norm(w.title).startsWith(k) || k.startsWith(norm(w.title)))?.[1], by = split(works[id].by).some(n => norm(n) === norm(w.title)); if (h) put({id,head:'Made by ' + w.title,say:cap(w.title) + ' ' + did(h.roles) + ' this.',rank:2}); else if (by) put({id,head:'By ' + w.title,say:works[id].cat === 'Music' ? cap(short(w.title)) + ' recorded it' + (works[id].year ? ' in ' + works[id].year : '') + '.' : '',rank:2.5}); }
     /* one step further, through something she already knows or could */
     const first = out.slice(), near = [...Store.near(from).filter(l => l.k !== 'guess').map(l => l.id),...first.filter(o => o.rank < 3).map(o => o.id)];
     for (const mid of near) for (const [a,b,say] of FACTS) { const to = a === mid ? b : b === mid ? a : null; if (to && to !== from) put({id:to,head:cap(Find.how([mid])),via:[mid],say,rank:6}); }

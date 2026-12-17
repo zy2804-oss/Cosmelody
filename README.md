@@ -25,6 +25,8 @@ The Worker allows eight requests per client and 90 total per minute. It accepts 
 
 ## Explore and Connect
 
+- **Explore also leaves the shelf.** `Facts.around` in `facts.js` finds the people behind a star on Wikidata, then what else they made, and what the work is based on or was adapted into. Each card gives the fact as its reason. If someone did two different jobs, it says so: “Barry Jenkins produced Aftersun, and directed this one.” This needs no key and no AI.
+- **A star added from Explore** gets its facts by itself.
 - **Explore** calls `POST /api/explore` for one public work. The model selects from a fixed public catalogue. The browser ranks and deduplicates the results for the three existing slots.
 - **Connect** calls `POST /api/connections` for two public works. Cycle through three suggestions using the hint beside the reason field. Clear keeps your own words. Only Save connection writes a link.
 

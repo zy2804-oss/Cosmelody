@@ -210,7 +210,10 @@ const Search = (() => {
       const group = rel && rel['release-group'] && rel['release-group'].id;
       return {...w,more,img:w.img || (group ? 'https://coverartarchive.org/release-group/' + group + '/front-500' : ''),src:{MusicBrainz:'https://musicbrainz.org/recording/' + j.id},year:first && (!w.year || first < w.year) ? first : w.year,genre:g.length ? g : w.genre};
     },
-    async art(w) { const j = await get('https://itunes.apple.com/search?entity=song&limit=5&term=' + encodeURIComponent(w.title + ' ' + w.by)), m = (j.results || []).find(x => Mind.norm(x.artistName).includes(Mind.norm(w.by.split(',')[0]).slice(0,8))); return m ? m.artworkUrl100.replace('100x100bb','600x600bb') : ''; },
+    async art(w) {
+      const album = w.kind === 'Album', N = Mind.norm, t = N(w.title), han = /^\p{Script=Han}+$/u, j = await get('https://itunes.apple.com/search?entity=' + (album ? 'album' : 'song') + '&limit=10&term=' + encodeURIComponent(w.title + ' ' + w.by));
+      const alike = x => { const n = N(String((album ? x.collectionName : x.trackName) || '').replace(/\s*[([].*$/,'')); return n === t || n === N(w.title.replace(/\s*[([].*$/,'')) || (han.test(n) && han.test(t) && n.length === t.length); };
+      const m = (j.results || []).find(x => alike(x) && (N(x.artistName).includes(N(w.by.split(',')[0]).slice(0,8)) || /[㐀-鿿]/.test(w.by))); return m ? m.artworkUrl100.replace('100x100bb','600x600bb') : ''; },
     async poster(w) { const l = await wiki(w.title + ' ' + (w.kind === 'Person' ? '' : w.year + ' ' + (w.kind === 'Game' ? 'video game' : w.kind === 'Series' ? 'television series' : w.kind.toLowerCase()))); const m = l.find(x => Mind.norm(x.title) === Mind.norm(w.title.replace(/[㐀-鿿]/g,''))) ; return m ? m.img : ''; },
     async link(url,signal) { const j = await get('https://open.spotify.com/oembed?url=' + encodeURIComponent(url),signal); return make({id:'s' + (url.match(/(\w{16,})/) || [0,Date.now().toString(36)])[1].slice(0,24),title:j.title,by:'',kind:'Song',cat:'Music',img:j.thumbnail_url || '',at:'Spotify',out:['Spotify',url]}); }
   };

@@ -11,6 +11,9 @@ Newest first. Each entry says what changed and why.
 - **Portraits in search results.** People in the app's own shelf now get a picture while searching, not only after they are opened. BIGBANG no longer shows the Norwegian band of the same name.
 - **My edition**: the user can choose the edition of a book they read, with its cover.
 - **Director and writer are separate** when they are different people. The app used to say that every director also wrote the film.
+- **Explore finds works that were not in the app before.** It follows the director, writer, producer, lyricist, composer or developer to what else they made, and a book to its film. A song with no other credits leads to more by its singer.
+- **A star added from Explore gets its facts by itself.**
+- **“This one too” is only said of the same job.** If someone wrote the book but produced the film, the card says both.
 - **Stars added from a Spotify link are no longer sent to the AI**, because Spotify's policy does not allow it.
 
 ## The guide cat, 16 December 2026

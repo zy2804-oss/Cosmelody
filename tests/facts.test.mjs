@@ -13,6 +13,10 @@ const WORLD = {
   Q2:entity('Q2','Solaris','2002 film by Steven Soderbergh',{P57:[id('Q6')],P577:[time(2002)]}),
   Q3:entity('Q3','Andrei Tarkovsky','film director'), Q4:entity('Q4','Fridrikh Gorenshtein','writer'),
   Q5:entity('Q5','Norwegian Wood','novel'), Q6:entity('Q6','Steven Soderbergh','film director'),
+  Q20:entity('Q20','Stalker','1979 film by Andrei Tarkovsky',{P57:[id('Q3')],P577:[time(1979)]}),
+  Q21:entity('Q21','Ivan Soundtrack','soundtrack album',{P175:[id('Q3')]}),
+  Q22:entity('Q22','Solyaris','1961 novel by Stanisław Lem',{P50:[id('Q23')],P577:[time(1961)]}), Q23:entity('Q23','Stanisław Lem','writer'),
+  Q24:entity('Q24','A Slave of Love','1976 film',{P57:[id('Q25')],P58:[id('Q4')],P577:[time(1976)]}), Q25:entity('Q25','Nikita Mikhalkov','film director'),
   Q7:entity('Q7','Wang Fei','singer',{P31:[id('Q5h')]},['王菲'],40), Q8:entity('Q8','Wang Fei','footballer',{P31:[id('Q5h')]},[],1)
 };
 for (const q of ['Q7','Q8']) WORLD[q].claims.P31 = [id('Q5')];
@@ -22,6 +26,8 @@ function app(saved) {
     calls.push(url); const u = new URL(url), a = u.searchParams;
     if (a.get('action') === 'wbsearchentities') return Response.json({search:Object.values(WORLD).filter(e => e.labels.en.value === a.get('search')).map(e => ({id:e.id}))});
     if (a.get('action') === 'wbgetentities') return Response.json({entities:Object.fromEntries(a.get('ids').split('|').map(q => [q,WORLD[q]]))});
+    if (a.get('list') === 'search') return Response.json({query:{search:a.get('srsearch') === 'haswbstatement:P144=Q1' ? [{title:'Q22'}] : []}});
+    if (u.hostname === 'query.wikidata.org') return Response.json({results:{bindings:[['Q1','P57','Q3'],['Q20','P57','Q3'],['Q21','P86','Q3'],['Q24','P58','Q4']].filter(r => a.get('query').includes('wd:'+r[2]+' ')).map(([w,r,p]) => ({w:{value:'http://www.wikidata.org/entity/'+w},r:{value:r},p:{value:'http://www.wikidata.org/entity/'+p}}))}});
     if (u.pathname.endsWith('/editions.json')) return Response.json({entries:[{title:'A book',publishers:['Vintage'],publish_date:'May 2000',languages:[{key:'/languages/eng'}],covers:[12]},{title:'No cover'}]});
     if (u.pathname === '/ws/2/artist/') return Response.json({artists:[{id:'A1',name:'王菲',aliases:[{name:'Faye Wong'}]}]});
     if (u.pathname === '/ws/2/recording/') return Response.json({recordings:a.get('query').includes('arid:A1') ? [{id:'R1',title:'红豆','first-release-date':'1998-10-08'},{id:'R2',title:'红豆曲','first-release-date':'1990'}] : []});
@@ -88,4 +94,26 @@ test('personal stars and things added by hand are never looked up', async () => 
 test('editions come with a cover, a publisher, a year and a language', async () => {
   const {Facts} = app(), l = await Facts.editions({id:'bOL1W',title:'A book',by:'',kind:'Book'});
   assert.equal(l.length,1); assert.equal(l[0].label,'Vintage, 2000, English');
+});
+
+test('exploring reaches works that are not on the shelf, each with a reason that can be checked', async () => {
+  const {Facts,Store,Find,WORKS} = app(), w = {...film('Andrei Tarkovsky','1972'),more:{Director:'Andrei Tarkovsky'}};
+  Store.add(w,[],{});
+  const got = await Facts.around('t1'), say = Object.fromEntries(Find.ways('t1').map(o => [o.id,o.say]));
+  assert.deepEqual([...got].sort(),['dQ20','dQ22','dQ24']);
+  assert.equal(say.dQ20,'Andrei Tarkovsky directed this one too.');
+  assert.equal(say.dQ22,'It is based on Solaris.');
+  assert.equal(say.dQ24,'Fridrikh Gorenshtein wrote the script for both.');
+  assert.equal(WORKS.dQ20.out[1],'https://www.wikidata.org/wiki/Q20');
+  assert.equal(WORKS.dQ20.year,'1979');
+});
+test('a found work can be kept, and is not offered again', async () => {
+  const {Facts,Store,Find} = app(); Store.add(film('Andrei Tarkovsky','1972'),[],{}); await Facts.around('t1');
+  Store.add(Store.work('dQ20'),[['t1','Andrei Tarkovsky directed both.','fact']],{});
+  assert.equal(Store.has('dQ20'),true); assert.equal(Store.s.custom.dQ20.title,'Stalker');
+  assert.equal(Find.ways('t1').some(o => o.id === 'dQ20'),false);
+});
+test('nothing is asked about a personal star or a star typed by hand', async () => {
+  const {Facts,Store,calls} = app(); Store.add({...film('Me','1972'),id:'p1',kind:'',cat:'Personal Stars'},[],{}); Store.add({...film('Me','1972'),id:'h1',at:'hand'},[],{});
+  assert.equal((await Facts.around('p1')).length + (await Facts.around('h1')).length,0); assert.equal(calls.length,0);
 });

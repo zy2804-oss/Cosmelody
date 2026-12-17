@@ -15,14 +15,14 @@
 const Facts = (() => {
   const norm = s => Mind.norm(s), MANY = ['en','mul','zh','ja','ko'];
   const WD = 'https://www.wikidata.org/', API = WD + 'w/api.php?format=json&origin=*&';
-  const ask = async (url,signal) => { const r = await fetch(url,{signal}); if (!r.ok) throw Error(r.status); return r.json(); };
+  const ask = async (url,signal) => { let r = await fetch(url,{signal}); if (r.status === 429) { await new Promise(y => setTimeout(y,1500)); r = await fetch(url,{signal}); } if (!r.ok) throw Error(r.status); return r.json(); };
 
   /* ---------------------------------------------------------------- Wikidata */
   /* who made it, and the words a description uses for this kind of thing */
   const KIND = {
-    Film:{maker:['P57'],is:/\b(film|movie)\b/i}, Series:{maker:['P170','P57','P58'],is:/\b(series|sitcom|drama|miniseries|anime)\b/i},
+    Film:{maker:['P57'],is:/\b(film|movie)\b/i}, Series:{maker:['P170','P57','P58'],also:['P449'],is:/\b(series|sitcom|drama|miniseries|anime)\b/i},
     Game:{maker:['P178','P123'],is:/\bgame\b/i}, Book:{maker:['P50'],is:/\b(novel|novella|book|memoir|stories|story|poem|poetry|essay|literary|written work|collection)\b/i},
-    Album:{maker:['P175'],is:/\balbum|EP\b/i}, Person:{maker:[],is:/./}
+    Song:{maker:['P175'],is:/\b(song|single|composition)\b/i}, Album:{maker:['P175'],is:/\balbum|EP\b/i}, Person:{maker:[],is:/./}
   };
   /* the detail shown, the Wikidata property behind it, and how many to keep */
   const SHOWN = {
@@ -58,9 +58,9 @@ const Facts = (() => {
       const fits = all.filter(e => jobs.some(t => t.test((e.descriptions?.en || {}).value || ''))).sort((a,b) => pages(b)-pages(a)), [a,b] = fits;
       return a && (!b || (pages(a) > 9 && pages(a) >= pages(b)*3)) ? a : null;
     }
-    const right = all.filter(e => K.is.test((e.descriptions?.en || {}).value || '')), makers = [...new Set(right.flatMap(e => K.maker.flatMap(p => ids(e,p))))];
+    const right = all.filter(e => K.is.test((e.descriptions?.en || {}).value || '')), named = [...K.maker,...(K.also || [])], makers = [...new Set(right.flatMap(e => named.flatMap(p => ids(e,p))))];
     const who = makers.length ? await entities(makers,'labels|aliases',signal) : {}, by = Mind.split(String(w.by || '').replace(/\s+and\s+|\s*&\s*/g,',')).map(norm).filter(Boolean);
-    const same = right.filter(e => K.maker.some(p => ids(e,p).some(id => who[id] && names(who[id]).some(n => by.includes(norm(n))))));
+    const same = right.filter(e => named.some(p => ids(e,p).some(id => who[id] && names(who[id]).some(n => by.includes(norm(n))))));
     if (same.length) return same.find(e => !w.year || Math.abs(year(e)-w.year) < 2) || same[0];
     const near = right.filter(e => w.year && Math.abs(year(e)-w.year) < 2); return !by.length && near.length === 1 ? near[0] : null;
   }
@@ -124,6 +124,74 @@ const Facts = (() => {
     if (f) f.ties = ties(w,f.more);
     return f;
   }
+  /* ---------------------------------------------------------------- further out: works that are not on the shelf yet
+     From one star to the people behind it, and from them to what else they made. Every step is a fact on Wikidata,
+     so the sentence on the card can be checked. Mind.ways finds the new works by their credits, like any other. */
+  const MADE = {P676:'Lyrics',P86:'Music',P162:'Producer',P57:'Director',P58:'Writer',P50:'Author',P178:'Developer',P175:'By',P161:'Cast',P170:'Created by'};
+  const TRADE = {Lyrics:'Lyricist',Music:'Composer',Score:'Composer',Producer:'Producer',Arranger:'Producer',Director:'Director',Writer:'Writer','Director, writer':'Director',Author:'Writer',Translator:'Writer'};
+  const IS = {Q7366:'Song',Q134556:'Song',Q105543609:'Song',Q55850593:'Song',Q55850643:'Song',Q482994:'Album',Q169930:'Album',Q11424:'Film',Q5398426:'Series',Q7889:'Game',Q7725634:'Book',Q8261:'Book',Q571:'Book',Q47461344:'Book'};
+  const found = new Set(), asked = new Map();
+  const about = e => (e.descriptions?.en || {}).value || '';
+  function kindOf(e) {
+    const d = about(e); if (/\b(soundtrack|compilation|live album|tour|concert|discography|re-recorded|box set|video album|character|list)\b/i.test(d)) return null;
+    if (/\b(album|EP)\b/i.test(d)) return 'Album'; if (/\b(song|single)\b/i.test(d)) return 'Song'; if (/\bvideo game\b/i.test(d)) return 'Game';
+    if (/\b(television|tv) (series|drama|show)\b|\bminiseries\b/i.test(d)) return 'Series'; if (/\bfilm\b/i.test(d) && ids(e,'P57').length) return 'Film';
+    if (/\b(novel|novella|book|memoir|short story)\b/i.test(d) && ids(e,'P50').length) return 'Book'; 
+    /* described in no English words, as many Chinese songs and books are: what it is an instance of says it as well */
+    return d ? null : ids(e,'P31').map(q => IS[q]).find(Boolean) || null;
+  }
+  const around = (id,signal) => { if (!asked.has(id)) asked.set(id,look(id,signal).catch(() => { asked.delete(id); return []; })); return asked.get(id); };
+  async function look(id,signal) {
+    const w = Store.work(id); if (!w || w.cat === 'Personal Stars' || w.at === 'hand') return [];
+    if (w.kind === 'Song' && !Mind.hands(w).size && !w.src) learn(w,await fill(w,signal));
+    /* who: named by the work itself, then by the credits written here */
+    const me = await identify(w,signal).catch(() => null), who = new Map(); let sung = false;
+    if (w.kind === 'Person') { if (me) who.set(me.id,w.title); }
+    else {
+      if (me) { const l = (w.cat === 'Music' ? ['P162','P676','P86'] : ['P57','P58','P50','P178','P170','P86','P162']).flatMap(p => ids(me,p).slice(0,2)).slice(0,6), L = l.length ? await entities([...new Set(l)],'labels',signal) : {}; for (const q of l) if (L[q]) who.set(q,spoken(said(L[q]))); }
+      const names = [...Mind.hands(w).values()].filter(h => ![...who.values()].some(n => norm(n) === norm(h.name))).slice(0,4);
+      for (const [h,e] of await Promise.all(names.map(async h => [h,await identify({id:'',title:h.name,by:TRADE[h.roles[0]] || '',kind:'Person'},signal).catch(() => null)]))) if (e) who.set(e.id,spoken(h.name));
+      /* a song with no other name to it leads to what else its singer recorded */
+      if (!who.size && w.cat === 'Music') { const n = Mind.split(w.by)[0], e = me && ids(me,'P175')[0] ? {id:ids(me,'P175')[0]} : n && await identify({id:'',title:n,by:'Singer, band',kind:'Person'},signal).catch(() => null); if (e) { who.set(e.id,spoken(n)); sung = true; } }
+    }
+    const people = [...who.keys()].filter(q => /^Q\d+$/.test(q)).slice(0,6), self = me && /^Q\d+$/.test(me.id) && w.kind !== 'Person' ? me.id : ''; if (!people.length && !self) return [];
+    /* what it is based on and what was made from it stand first, then what the same people made, the best known first */
+    const ties = self ? [...ids(me,'P144').map(q => ({w:q,r:'from',p:''})),...ids(me,'P4969').map(q => ({w:q,r:'to',p:''})),...((await ask(API + 'action=query&list=search&srlimit=10&srsort=incoming_links_desc&srsearch=' + encodeURIComponent('haswbstatement:P144=' + self),signal)).query?.search || []).map(x => ({w:x.title,r:'to',p:''}))] : [];
+    const made = people.length ? (await ask('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(`SELECT DISTINCT ?w ?r ?p ?n WHERE { VALUES ?p { ${people.map(q => 'wd:' + q).join(' ')} } VALUES (?prop ?r) { ${Object.keys(MADE).filter(p => w.kind === 'Person' || (sung ? p === 'P175' : !['P175','P161'].includes(p))).map(p => `(wdt:${p} "${p}")`).join(' ')} } ?w ?prop ?p . ?w wikibase:sitelinks ?n . FILTER(?n > 0) } ORDER BY DESC(?n) LIMIT 90`),signal)).results.bindings.map(b => ({w:b.w.value.split('/').pop(),r:b.r.value,p:b.p.value.split('/').pop()})) : [];
+    /* the people take turns, and a part in a film comes after what someone made */
+    const turn = {}, nth = new Map(); made.forEach(r => { const k = r.p + r.w; if (!nth.has(k)) { turn[r.p] = (turn[r.p] || 0)+1; nth.set(k,turn[r.p]); } });
+    const rows = [...ties,...made.map((r,i) => ({r,i,n:nth.get(r.p + r.w)+(r.r === 'P161' ? 99 : 0)})).sort((a,b) => a.n-b.n || a.i-b.i).map(x => x.r)];
+    const works = await entities([...new Set(rows.map(r => r.w))].filter(q => q !== self).slice(0,60),'claims|labels|aliases|descriptions',signal);
+    const makers = {}; for (const q in works) { const k = kindOf(works[q]); if (k) makers[q] = KIND[k].maker.flatMap(p => ids(works[q],p)).slice(0,2); }
+    const M = Object.values(makers).flat(), L = M.length ? await entities([...new Set(M)],'labels|aliases',signal) : {}, out = [], count = {};
+    for (const q of [...new Set(rows.map(r => r.w))]) {
+      const e = works[q], kind = e && kindOf(e); if (!kind || !makers[q].length) continue;
+      const mine = rows.filter(r => r.w === q), lead = mine[0].p || 'self', key = lead + kind; if ((count[key] || 0) > 3 || out.length > 19) continue;
+      const title = said(e).replace(/\s*[(（][^()（）]*(歌曲|专辑|專輯|小说|小說|电影|電影|song|album|film|novel)[)）]$/i,''), by = [...new Set(makers[q].map(m => L[m] ? spoken(said(L[m])) : '').filter(Boolean))].join(', '), all = {...WORKS,...Store.s.custom}, aka = new Set(names(e).map(norm)), credit = new Set(makers[q].flatMap(m => L[m] ? names(L[m]) : []).map(norm));
+      /* something that is here already under any of its names is not new */
+      const here = Object.values(all).find(o => o.wd === q || (o.kind === kind && o.id !== id && (aka.has(norm(o.title)) || String(o.aka || '').split(/\s+/).some(x => x.length > 1 && /[㐀-鿿]/.test(x) && aka.has(norm(x)))) && (Mind.split(o.by).some(n => credit.has(norm(n))) || norm(o.by) === norm(by)))), to = here ? here.id : 'd' + q;
+      if (to === id) continue;
+      if (!here) {
+        const more = {}; for (const r of mine) { const k = MADE[r.r] === 'Music' && ['Film','Series','Game'].includes(kind) ? 'Score' : MADE[r.r]; if (k && !['By','Cast','Author','Created by'].includes(k)) more[k] = [...new Set([...Mind.split(more[k]),who.get(r.p)])].join(', '); }
+        if (kind === 'Film' && more.Director) more.Director = by; if (more.Director && more.Director === more.Writer) { more['Director, writer'] = more.Director; delete more.Director; delete more.Writer; }
+        WORKS[to] = {id:to,title,by,year:year(e),kind,cat:KINDS[kind],genre:[],tags:[],more,out:['Wikidata',WD + 'wiki/' + q],line:'',img:'',at:'Wikidata',wd:q,src:{Wikidata:WD + 'wiki/' + q},made:true};
+        found.add(to); out.push(to); count[key] = (count[key] || 0)+1;
+      }
+      const tell = (say,head) => { if (say && !FACTS.some(f => (f[0] === id && f[1] === to) || (f[0] === to && f[1] === id))) FACTS.push([id,to,say,head]); }, me1 = w.title.replace(/\s*[㐀-鿿]+$/,'');
+      for (const r of mine) {
+        const n = who.get(r.p);
+        if (r.r === 'from') tell(w.title + ' is based on it.'); else if (r.r === 'to') tell('It is based on ' + w.title + '.'); else if (r.r === 'P161') tell(me1 + ' is in it.');
+        else if (r.r === 'P178') tell(n + ' made this one too.','Same makers'); else if (r.r === 'P170' && w.kind !== 'Person') tell(n + ' created this one too.','Same makers'); else if (r.r === 'P170') tell(me1 + ' created it.');
+        else if (sung) tell(n + ' recorded this one too.','By ' + n);
+        /* named by Wikidata on both, though the star here does not say so itself */
+        else if (w.kind !== 'Person' && me && !Mind.hands(w).has(norm(n))) {
+          const part = (e,k) => [...new Set(Object.keys(MADE).filter(p => !['P175','P161','P178','P170'].includes(p) && ids(e,p).includes(r.p)).map(p => MADE[p] === 'Music' && ['Film','Series','Game'].includes(k) ? 'Score' : MADE[p]))], a = part(me,w.kind), b = part(e,kind);
+          if (a.length && b.length) tell(a.join() === b.join() ? n + ' ' + Mind.did(a) + ' both.' : n + ' ' + Mind.did(a) + ' ' + w.title + ', and ' + Mind.did(b) + ' this one.','Through ' + Mind.ROLES[a[0]][0].toLowerCase());
+        }
+      }
+    }
+    return out;
+  }
   /* what was there stays: it was chosen by hand, or checked before */
   function learn(w,f) {
     if (!f) return false; const S = Store.s, before = Object.keys(w.more || {}).length;
@@ -165,5 +233,5 @@ const Facts = (() => {
     box.innerHTML = `<p class="m">Which one did I read? ${l.length} with a cover, from Open Library</p><div class="eds">${l.map((e,i) => `<button data-ed-i="${i}"><img src="${esc(e.small)}" alt="" loading="lazy"><span class="m">${esc(e.title === w.title ? e.label : e.title + '. ' + e.label)}</span></button>`).join('')}</div>`;
     box.querySelectorAll('[data-ed-i]').forEach(b => b.onclick = () => { box.hidden = true; box.innerHTML = ''; done(l[b.dataset.edI]); });
   }
-  return {fill,portrait,learn,from,twin,credited,editions,choose,identify};
+  return {fill,portrait,around,found,learn,from,twin,credited,editions,choose,identify};
 })();

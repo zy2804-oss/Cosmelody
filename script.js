@@ -169,7 +169,7 @@ const remake = () => { const old = page; page = build(cur); Move.leave(old.el,{d
 const because = o => `${o.quote ? `<span class="soft">You wrote “${esc(o.quote)}”${o.about ? ' about ' + esc(T(o.about)) : ''}.</span> ` : ''}${esc(o.say)}`;
 PAGES.explore = {
   bg:'detail', nav:'home', scrollNarrow:true, ok:r => Store.has(r.id), camera(r,o) { Sky.go('explore',{...o,focus:r.id,lock:true,cover:[40,40,30]}); Sky.S.lit = .35; },
-  html:r => `<section class="ways on"><div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><button data-next>Refresh</button></div><div class="three"></div></section>`,
+  html:r => `<section class="ways on"><div data-up style="display:flex;justify-content:space-between;gap:24px"><span data-head></span><span style="display:flex;gap:24px"><span class="m" role="status" data-far></span><button data-next>Refresh</button></span></div><div class="three"></div></section>`,
   mount(p,r) {
     const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el);
     const ctl = new AbortController();
@@ -197,6 +197,8 @@ PAGES.explore = {
         Store.add(w,links);
         const token = Discovery.record('accept',o.id,r.id,o);
         Sky.sync(); offer(); refreshTotal();
+        /* what is known about it comes along by itself */
+        if (!Net.shut && w.at !== 'hand') Facts.fill(w).then(f => Store.has(o.id) && Facts.learn(Store.work(o.id),f)).catch(() => {});
         if (g) Move.toNav('home',o.id,{x:g.x,y:g.y,w:64,h:64});
         done(`<a class="u" href="#star-${esc(o.id)}">In my universe, open it</a>`);
         if (!reveal(o.id)) Toast(w.title + ' is in my universe',() => {
@@ -219,10 +221,17 @@ PAGES.explore = {
       };
       const mu = $('[data-mute]',c); if (mu) mu.onclick = () => { const undo = Store.snapshot(); (Store.s.muted = Store.s.muted || []).push(o.quote); Store.save(); next(); Toast('That line will not be brought up again',() => { undo(); card(i,o); offer(); }); };
     };
-    const three = d => { for (let i = 0; i < 3; i++) card(i,all[at++] || null,d+i*90); offer(); head(); };
+    const three = d => {
+      /* a star that is already out there keeps its place */
+      const pick = [0,1,2].map(() => all[at++] || null);
+      cards.forEach((c,i) => { const j = c ? pick.findIndex(o => o && o.id === c.id) : -1; if (j > -1 && j !== i) [pick[i],pick[j]] = [pick[j],pick[i]]; });
+      pick.forEach((o,i) => card(i,o,d+i*90)); offer(); head();
+    };
     const rerank = () => {
       const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote));
-      const unseen = fresh.filter(o => !seen.has(o.id));
+      const left = fresh.filter(o => !seen.has(o.id)), far = left.filter(o => Facts.found.has(o.id)), near = left.filter(o => !Facts.found.has(o.id)), unseen = [];
+      /* what was just found further out comes first, with one from close by in every three */
+      while (far.length || near.length) unseen.push(...far.splice(0,2),...near.splice(0,1));
       if (unseen.length) all = unseen;
       else {
         const current = new Set(cards.filter(Boolean).map(o => o.id));
@@ -232,13 +241,21 @@ PAGES.explore = {
       at = 0;
     };
     btn.onclick = () => {
-      freeze(); btn.textContent = 'Refresh'; rerank(); three(0);
+      freeze(); btn.textContent = 'Refresh'; $('[data-far]',el).textContent = ''; rerank(); three(0);
       if (at >= all.length && !remote.length && all.length) head('That is everything I can explain from ' + T(r.id) + ' so far');
     };
     p.leave = () => ctl.abort();
     three(520);
     const started = performance.now();
     if (!all.length) btn.hidden = true;
+    const far = $('[data-far]',el);
+    if (!Net.shut && Store.work(r.id).cat !== 'Personal Stars') {
+      far.textContent = 'Looking further';
+      Facts.around(r.id).then(list => {
+        if (ctl.signal.aborted || !el.isConnected) return; const n = list.filter(id => !Store.has(id) && !seen.has(id)).length; far.textContent = n ? cap(word(n)) + ' more found' : '';
+        if (!n) return; btn.hidden = false; if (!touched && cards.filter(Boolean).length < 3) { seen.clear(); rerank(); three(0); far.textContent = ''; } else rerank();
+      });
+    }
     Discovery.explore(r.id,ctl.signal).then(items => {
       if (ctl.signal.aborted || !el.isConnected || !items.length) return;
       remote = items;
