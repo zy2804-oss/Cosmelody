@@ -169,5 +169,18 @@ export const shelf = [
   ["Edward Yang","Film director","Person"],
   ["Sofia Coppola","Film director","Person"],
   ["Eileen Chang","Novelist","Person"],
-  ["Pai Hsien-yung","Novelist","Person"]
+  ["Pai Hsien-yung","Novelist","Person"],
+  ["但願人長久","Faye Wong","Song"],
+  ["獨上西樓","Teresa Teng","Song"],
+  ["幾多愁","Teresa Teng","Song"],
+  ["人約黃昏後","Teresa Teng","Song"],
+  ["胭脂淚","Teresa Teng","Song"],
+  ["送別","Chyi Yu","Song"],
+  ["Danny Boy","Johnny Cash","Song"],
+  ["Beautiful Dreamer","Roy Orbison","Song"],
+  ["The Water Is Wide","Karla Bonoff","Song"],
+  ["In the Good Old Summertime","Nat King Cole","Song"],
+  ["By the Beautiful Sea","Julie London","Song"],
+  ["Shine On Harvest Moon","Leon Redbone","Song"],
+  ["Romeo and Juliet","William Shakespeare","Book"]
 ];

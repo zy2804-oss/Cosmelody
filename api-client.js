@@ -90,14 +90,27 @@ const Discovery = (() => {
   function label(item) {
     return item.classification === 'reflection' ? 'A question' : 'Interpretation';
   }
-  function order(id, remote = []) {
-    const local = Find.ways(id);
-    const rows = [...local,...remote].map(o => {
-      const w = Store.work(o.id);
+  /* What this person did themselves. The stars, notes and links that the demo opens with are nobody's taste. */
+  function personal() {
+    const S = Store.s, auto = /^I wrote “/, works = list => list.map(Store.work).filter(Boolean);
+    const links = S.links.filter(([a,b,k,why]) => k === 'mine' && !auto.test(why || '') && !SEED.links.some(l => l[0] === a && l[1] === b && l[3] === why));
+    return {links:works(links.flatMap(l => l.slice(0,2)).filter(id => Store.work(id)?.cat !== 'Personal Stars')),
+      saves:works(Store.ids().filter(id => !(SEED.stars[id] && S.stars[id].at < 1e12))).filter(w => w.cat !== 'Personal Stars')};
+  }
+  const context = () => ({existing:Store.ids().map(Store.work), passed:Store.s.passed.map(Store.work).filter(Boolean), ...personal()});
+  /* Two steps. First everything that may be worth meeting: what facts lead to, what AI found, and what nothing leads to
+     yet but that shares an idea with the notes or the lyrics. Then all of it is weighed in one way. */
+  function order(id, remote = [], {seed, skip, now} = {}) {
+    const local = Find.ways(id), source = Store.work(id), known = new Set([...local,...remote].map(o => o.id));
+    const ideas = Signals.candidates(id,{now}).filter(o => !known.has(o.id));
+    const rows = [...local,...remote,...ideas].filter(o => !skip?.has(o.id)).map(o => {
+      const w = Store.work(o.id), fit = Signals.fits(o.id,{now}), words = Signals.alike(id,o.id);
       const relationshipType = o.relationshipType || (o.quote ? 'personal_note' : o.via?.length ? 'indirect' : o.head);
-      return {...o,relationshipType,...identity(w),cat:w.cat};
+      return {...o,relationshipType,...identity(w),cat:w.cat,genre:w.genre,notes:fit.score,
+        lyrics:words.score,music:Signals.sound(source,w),fresh:Facts.found.has(o.id),
+        why:{notes:fit.shared.map(s => s.concept),lyrics:words.shared.map(s => s.concept)}};
     });
-    return Ranking.order(rows,{source:Store.work(id),existing:Store.ids().map(Store.work)});
+    return Ranking.order(rows,{source,seed,...context()});
   }
   function record(action,id,from='',item={}) {
     const w = Store.work(id);
@@ -159,7 +172,7 @@ const Discovery = (() => {
     return {current:() => picked};
   }
   return {
-    ref, rememberPublic, label, order, record, candidates, selectThree, bindReasons,
+    ref, rememberPublic, label, order, personal, context, record, candidates, selectThree, bindReasons,
     explore:(id,signal) => request('explore',{star:ref(Store.work(id))},signal),
     connections:(a,b,signal) => request('connections',{a:ref(Store.work(a)),b:ref(Store.work(b))},signal)
   };

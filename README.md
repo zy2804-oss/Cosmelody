@@ -34,6 +34,29 @@ These requests contain only public titles, creators, years and types. Notes, pho
 
 The browser stores up to 256 feedback events under `my-universe-patterns-1`. Initial weights are 35% relevance, 30% personal preference, 15% community preference, 10% timeliness and 10% discovery. Unknown signals use `?` and their weights are redistributed. No community data is collected.
 
+## How a recommendation is made
+
+Explore and the Personal DJ use the same two steps and the same knowledge of the visitor's taste.
+
+1. **Find candidates.** What a checked relation leads to (`Mind.ways`, `Facts.around`), what the AI suggests, and works that nothing leads to yet but that share an idea with the visitor's notes or with a song's lyrics (`Signals.candidates`).
+2. **Weigh them** (`ranking.js`). `Score = 0.35 R + 0.30 P + 0.15 C + 0.10 T + 0.10 D`.
+
+| Part | Made of | Where |
+| --- | --- | --- |
+| R, relevance | relation 0.50, genre 0.20, lyrics 0.30 | `Ranking.within.relevance` |
+| P, personal | notes 0.35, links 0.30, stars kept 0.20, taken or refused 0.15 | `Ranking.within.personal` |
+| C, community | Always unknown. There is no data about other users, and none is made up | |
+| T, D | year, and how new it is to this visitor | `ranking.js` |
+
+- **Unknown is not zero.** A missing part is left out and the others share its weight. A part that was worked out as 0 counts as 0. The pattern shows it as `?`, such as `11?`. A digit is 1 from 0.65 for R and from 0.60 for P and C.
+- **Notes** are read in the browser only (`signals.js`). Each note counts once per idea, however often it repeats a word. The same idea in several notes adds up. A note weighs half after 90 days. Loving, hating, remembering and only mentioning something are four different things. A note that is changed or deleted leaves nothing behind. The notes, stars and links that the demo opens with are never counted as anyone's taste.
+- **Lyrics** are read only where the words are free to use: poems and songs printed before 1929, in `lyrics.js`, each with its source. For any other song the lyrics part stays unknown, and nothing is guessed from the title. To add words, call `Lyrics.put` with a source and a licence.
+- **Three stars.** The first is the best relation that can be checked. The second fits the visitor. The third is drawn by chance from the best eight that are good enough. The draw uses a seed made of the star, the day and the number of refreshes, so it can be repeated.
+- **Not for me is final**, also when another catalogue lists the same work under another number.
+- A shared theme is shown as a reason. It is never stored as a Fact.
+
+Every number is a first guess and can be changed in `Signals.CONFIG` and `Ranking`.
+
 ## Run locally
 
 Use Node.js 22 or newer. Run `node backend/local.mjs` from the repository root and open [My Universe](http://127.0.0.1:8793/). The server serves only the app, artwork and API routes. No installation or build is required.
@@ -133,6 +156,8 @@ library.js            a wider shelf of works, and the facts that connect them
 films.js              13,026 films with posters, loaded only when someone searches
 store.js              what a visitor keeps (in their own browser), covers, online search
 mind.js               reads notes, finds the people behind works, gives each suggestion its reason
+signals.js            reads notes and lyrics, keeps the profile of interests, finds candidates by theme
+lyrics.js             words of songs that are free to use, with their sources
 music.js              covers, albums and links from Apple Music and Spotify
 han.js                reads traditional and simplified Chinese as one, for comparing
 guide.js, guide.css   the guide cat that explains controls
@@ -140,7 +165,7 @@ connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library
 facts.js              looks up facts, keeps their source, and finds the editions of a book
 patterns.js           remembers decisions on this device
-ranking.js            scores candidates and picks diverse groups of three
+ranking.js            scores candidates and picks three stars, each by its own rule
 backend/              loopback host, Worker, model adapter, quotas and public catalogue
 tests/                automated API, storage, privacy and ranking checks
 clues.js              finds collections

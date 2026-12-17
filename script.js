@@ -146,7 +146,7 @@ PAGES.star = {
     const open = on => { full = on; lay(); if (!on) { ta.blur(); side.scrollTo({top:0,behavior:'smooth'}); } };
     mountConnections(p,id);
     ta.value = st.note; $('[data-ask]',el).textContent = ask[0]; $('[data-saved]',el).textContent = st.note ? 'Saved' : ''; meta(); details(); words(); lay();
-    ta.oninput = () => { st.note = ta.value; Sky.S.lit = Math.min(1,st.note.length/170); if (!full && st.note.length > LONG) full = true; lay(); $('[data-saved]',el).textContent = 'Saving'; clearTimeout(timer); timer = setTimeout(() => { $('[data-saved]',el).textContent = !Store.write() ? 'Kept until you close this page' : st.note ? 'Saved' : ''; Sky.sync(); },700); const hand = st.added.length || st.removed.length || Object.keys(st.renamed).length; if (!hand) read = Mind.words(id); words(); };
+    ta.oninput = () => { st.note = ta.value; st.noteAt = Date.now(); Sky.S.lit = Math.min(1,st.note.length/170); if (!full && st.note.length > LONG) full = true; lay(); $('[data-saved]',el).textContent = 'Saving'; clearTimeout(timer); timer = setTimeout(() => { $('[data-saved]',el).textContent = !Store.write() ? 'Kept until you close this page' : st.note ? 'Saved' : ''; Sky.sync(); },700); const hand = st.added.length || st.removed.length || Object.keys(st.renamed).length; if (!hand) read = Mind.words(id); words(); };
     ta.onfocus = () => { el.classList.add('writing'); if (st.note.length > LONG && !full) open(true); }; ta.onblur = () => el.classList.remove('writing');
     $('[data-q]',el).onclick = () => { q = (q+1)%ask.length; Move.swap($('[data-ask]',el),esc(ask[q])); }; $('[data-open]',el).onclick = () => open(true); $('[data-shut]',el).onclick = () => open(false);
     $('[data-del]',el).onclick = () => { const back = Store.remove(id); Sky.sync(); refreshTotal(); p.deleted = true; go('home'); Toast(w.title + ' is gone',() => { back(); Sky.sync(); refreshTotal(); if (cur.view === 'home') PAGES.home.update(page,cur); }); };
@@ -173,8 +173,10 @@ PAGES.explore = {
   mount(p,r) {
     const el = p.el, box = $('.three',el), cards = [], btn = $('[data-next]',el);
     const ctl = new AbortController();
-    let remote = [], all = Discovery.order(r.id), at = 0, touched = false;
     const seen = new Set();
+    /* the same star on the same day opens the same way. Every Refresh draws again */
+    let turn = 0; const seed = () => [r.id,new Date().toISOString().slice(0,10),turn].join(':');
+    let remote = [], all = Discovery.order(r.id,[],{seed:seed()}), at = 0, touched = false;
     const freeze = () => { touched = true; };
     for (const event of ['focusin','pointerdown','pointerover']) box.addEventListener(event,freeze);
     const head = say => { const n = cards.filter(Boolean).length; $('[data-head]',el).textContent = say || (n ? cap(word(n)) + (n === 1 ? ' way' : ' ways') + ' out from ' + T(r.id) : 'Nothing I can explain leads out from ' + T(r.id) + ' yet. Write about it, or link it to something.'); };
@@ -190,7 +192,7 @@ PAGES.explore = {
         // Accepting a remote recommendation adds the work only. Connect is the
         // sole confirmation step for any suggested relationship.
         const links = o.remote || o.classification === 'interpretive' ? [] : Find.links(w);
-        if (!o.remote && !o.classification && !links.some(l => l[0] === r.id) && (!o.via.length || o.quote)) {
+        if (!o.remote && !o.classification && (!o.theme || o.quote) && !links.some(l => l[0] === r.id) && (!o.via.length || o.quote)) {
           links.unshift([r.id,o.quote ? 'I wrote “' + o.quote + '”' : o.say,o.quote ? 'mine' : 'fact']);
         }
         const undo = Store.snapshot(), g = Sky.ghost(o.id);
@@ -228,20 +230,17 @@ PAGES.explore = {
       pick.forEach((o,i) => card(i,o,d+i*90)); offer(); head();
     };
     const rerank = () => {
-      const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote));
-      const left = fresh.filter(o => !seen.has(o.id)), far = left.filter(o => Facts.found.has(o.id)), near = left.filter(o => !Facts.found.has(o.id)), unseen = [];
-      /* what was just found further out comes first, with one from close by in every three */
-      while (far.length || near.length) unseen.push(...far.splice(0,2),...near.splice(0,1));
+      const found = Discovery.candidates(r.id,remote), unseen = Discovery.order(r.id,found,{seed:seed(),skip:seen});
       if (unseen.length) all = unseen;
       else {
-        const current = new Set(cards.filter(Boolean).map(o => o.id));
+        const current = new Set(cards.filter(Boolean).map(o => o.id)), fresh = Discovery.order(r.id,found,{seed:seed()});
         seen.clear();
         all = [...fresh.filter(o => !current.has(o.id)),...fresh.filter(o => current.has(o.id))];
       }
       at = 0;
     };
     btn.onclick = () => {
-      freeze(); btn.textContent = 'Refresh'; $('[data-far]',el).textContent = ''; rerank(); three(0);
+      freeze(); turn++; btn.textContent = 'Refresh'; $('[data-far]',el).textContent = ''; rerank(); three(0);
       if (at >= all.length && !remote.length && all.length) head('That is everything I can explain from ' + T(r.id) + ' so far');
     };
     p.leave = () => ctl.abort();
@@ -259,7 +258,7 @@ PAGES.explore = {
     Discovery.explore(r.id,ctl.signal).then(items => {
       if (ctl.signal.aborted || !el.isConnected || !items.length) return;
       remote = items;
-      const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote));
+      const fresh = Discovery.order(r.id,Discovery.candidates(r.id,remote),{seed:seed()});
       btn.hidden = !fresh.length;
       // Never swap a choice under a pointer or after the reader has settled.
       if (!touched && (!all.length || performance.now()-started < 1200)) {
@@ -367,15 +366,28 @@ DJ.heard = t => Object.keys(HEAR).filter(k => HEAR[k].test(t));
 DJ.around = (note,at) => { const a = Math.max(...['.','!','?',';',':','\n','—'].map(c => note.lastIndexOf(c,at-1)))+1, b = a+(note.slice(a).search(/[.!?;:\n—]/)+1 || note.length-a+1)-1, l = [...note.slice(a,b).matchAll(/\S+/g)], i = l.findIndex(x => a+x.index+x[0].length > at); let k = l.slice(Math.max(0,i-3),i+2).map(x => x[0]); while (k.length > 1 && /^(and|or|of|the|a|an|to|in|with)$/i.test(k[k.length-1])) k.pop(); while (k.length > 2 && /^(and|or|,)$/i.test(k[0])) k.shift(); return k.join(' '); };
 /* does a note sound like what she just said? gives back the piece of it that does */
 DJ.echo = id => { const note = Store.s.stars[id].note; if (!note.trim() || DJ.said === 'Surprise me') return null; const said = Mind.local(DJ.said).map(k => Mind.norm(k.label)), ks = Mind.words(id); let best = null;
-  for (const k of DJ.heard(DJ.said)) { const m = note.match(HEAR[k]); if (m) { const w = ks.find(x => m.index >= x.at && m.index < x.at+x.len); let q = w && /\s|[㐀-鿿]/.test(w.label) ? note.substr(w.at,w.len) : DJ.around(note,m.index); q = q.replace(/[\s,;:]+$/,'').replace(/^[“"(]+|[”")]+$/g,''); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1,...(best && best.quote.length > q.length ? {quote:best.quote} : {})}; } }
-  for (const k of ks) if (said.some(x => x.length > 3 && (Mind.norm(k.label).includes(x) || x.includes(Mind.norm(k.label))))) { const q = note.substr(k.at,k.len); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1.5}; } return best; };
-/* a song is only offered if something she kept leads to it, and the way there can be said */
-DJ.pick = () => {
-  const far = (Store.s.mix-50)/50, own = Store.s.mix < 50, echo = new Map(Store.ids().map(id => [id,DJ.echo(id)])), l = [];
-  for (const w of Object.values({...WORKS,...Store.s.custom})) { if (w.kind !== 'Song' || DJ.skip.includes(w.id) || Store.s.passed.includes(w.id)) continue;
+  for (const k of DJ.heard(DJ.said)) { const m = [...note.matchAll(new RegExp(HEAR[k].source,'gi'))].find(x => Signals.stanceAt(note,x.index) !== 'dislike'); if (m) { const w = ks.find(x => m.index >= x.at && m.index < x.at+x.len); let q = w && /\s|[㐀-鿿]/.test(w.label) ? note.substr(w.at,w.len) : DJ.around(note,m.index); q = q.replace(/[\s,;:]+$/,'').replace(/^[“"(]+|[”")]+$/g,''); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1,...(best && best.quote.length > q.length ? {quote:best.quote} : {})}; } }
+  for (const k of ks) if (Signals.stanceAt(note,k.at) !== 'dislike' && said.some(x => x.length > 3 && (Mind.norm(k.label).includes(x) || x.includes(Mind.norm(k.label))))) { const q = note.substr(k.at,k.len); if (!Mind.muted(q)) best = {quote:q,n:(best ? best.n : 0)+1.5}; } return best; };
+/* a song is only offered if something leads to it that can be said: a fact about what she kept, her notes, or what she just said.
+   How well it answers is R. Then it is weighed like everything in Explore, with the same knowledge of her taste. */
+DJ.rows = ({now} = {}) => {
+  const far = (Store.s.mix-50)/50, own = Store.s.mix < 50, echo = new Map(Store.ids().map(id => [id,DJ.echo(id)])), l = [], passed = new Set([...DJ.skip,...Store.s.passed]);
+  const mood = DJ.said === 'Surprise me' ? [] : [...new Map(Signals.read(DJ.said).filter(i => i.stance !== 'dislike').map(i => [i.normalizedConcept,{...i,weight:1,confidence:1,negated:false}])).values()], p = Signals.profile({now});
+  for (const w of Object.values({...WORKS,...Store.s.custom})) { if (w.kind !== 'Song' || passed.has(w.id)) continue;
     if (Store.has(w.id)) { const e = echo.get(w.id); if (own && Store.s.stars[w.id].note.trim()) l.push({w,n:(e ? e.n*4 : 0)+1-far,star:w.id,back:true,quote:e ? e.quote : (Mind.words(w.id)[0] ? Store.s.stars[w.id].note.substr(Mind.words(w.id)[0].at,Mind.words(w.id)[0].len) : ''),say:'You already keep this one. It may be time to hear it again.'}); continue; }
-    for (const id of Store.ids()) { const t = Mind.tie(id,w); if (!t) continue; const e = echo.get(id); l.push({w,star:id,quote:e ? e.quote : t.quote || '',say:e && t.quote && !t.quote.includes(e.quote) ? 'You also wrote “' + t.quote + '”. ' + t.say : t.say,n:(e ? e.n*4 : 0)+t.n+(t.n < 1 ? -far*1.2 : far*.4)-(DJ.less[id] || 0)-(e || t.quote ? 0 : .6),heard:!!e}); } }
-  l.sort((a,b) => b.n-a.n); if (!l.length) { if (!DJ.skip.length) return null; DJ.skip = []; return DJ.pick(); } return l[0]; };
+    const sung = Signals.match(mood,Signals.about(w.id)), hears = sung.score >= .2 ? sung.score*6*(.5+.5*sung.shared.length/mood.length) : 0, fit = Signals.fits(w.id,{now}); let led = false;
+    for (const id of Store.ids()) { const t = Mind.tie(id,w); if (!t) continue; led = true; const e = echo.get(id); l.push({w,star:id,quote:e ? e.quote : t.quote || '',say:e && t.quote && !t.quote.includes(e.quote) ? 'You also wrote “' + t.quote + '”. ' + t.say : t.say,n:(e ? e.n*4 : 0)+t.n+(t.n < 1 ? -far*1.2 : far*.4)-(DJ.less[id] || 0)-(e || t.quote ? 0 : .6)+hears,heard:!!e}); }
+    /* nothing she keeps is tied to it by a fact, but it is about what she said, or what she keeps writing about */
+    if (led || (fit.score !== null && fit.score < .5)) continue; const top = fit.shared[0], c = top && p.of(top.concept), note = c && c.notes.find(x => x.stance !== 'dislike' && x.quote);
+    if (hears) l.push({w,star:note ? note.star : null,quote:note ? note.quote : '',say:Signals.holds(w,sung.shared),n:hears+(note ? 1.5 : 0)+far*.4,heard:!!note,theme:true});
+    else if (note && fit.score >= .6) l.push({w,star:note.star,quote:note.quote,say:Signals.holds(w,fit.shared,', too'),n:1.2+far*.6,heard:true,theme:true}); }
+  const at = Discovery.context(), heardOf = new Set(at.existing.map(w => Mind.norm(w.by)));
+  /* the slider says how much being new counts */
+  return Ranking.rate(l.map(o => { const fit = Signals.fits(o.w.id,{now}); return {...o,id:o.w.id,title:o.w.title,by:o.w.by,kind:o.w.kind,cat:o.w.cat,year:o.w.year,genre:o.w.genre,relationshipType:o.theme ? 'shared_theme' : 'dj',graph:Math.max(0,o.n)/(Math.max(0,o.n)+3),notes:fit.score,discovery:o.back ? 0 : heardOf.has(Mind.norm(o.w.by)) ? .3 : 1}; }),{...at,weights:{discovery:Ranking.weights.discovery*Store.s.mix/50}})
+    /* a song that answers what was just said comes before one that does not */
+    .sort((a,b) => Number(!!b.heard)-Number(!!a.heard) || b.score-a.score || b.n-a.n || a.id.localeCompare(b.id));
+};
+DJ.pick = opts => { const l = DJ.rows(opts); if (!l.length) { if (!DJ.skip.length) return null; DJ.skip = []; return DJ.pick(opts); } return l[0]; };
 PAGES.dj = {
   bg:'dj', nav:'dj', scrollNarrow:true, camera(r,o) { Sky.go('away',o); }, html:() => `<div data-stage></div><div class="mix on" data-up><label for="mix">Close to my universe</label><input id="mix" type="range" min="0" max="100" value="${Store.s.mix}" aria-label="From close to my universe to new to me"><span>New to me</span></div>`,
   mount(p) {
@@ -405,10 +417,11 @@ PAGES.dj = {
       const face = () => { const b = $('[data-tg]',stage); b.setAttribute('aria-label',DJ.on ? 'Pause' : 'Play'); b.innerHTML = `<svg aria-hidden="true" width="18" height="18" fill="currentColor">${DJ.on ? '<rect x="4" y="3" width="3.4" height="12" rx="1"/><rect x="10.6" y="3" width="3.4" height="12" rx="1"/>' : '<path d="M5 3l10 6-10 6z"/>'}</svg>`; $('[data-keep]',stage).textContent = mine() ? 'Open its star' : 'Add to my universe'; $('[data-later]',stage).textContent = later() ? 'In Later' : 'Later'; $('[data-later]',stage).hidden = mine(); };
       clearInterval(singer); singer = setInterval(() => { if (DJ.on && !document.hidden) { DJ.line = (DJ.line+1)%LINES.length; sing(); } },3400); $('.lyr>div',stage).style.transition = 'none'; sing(); requestAnimationFrame(() => requestAnimationFrame(() => { const l = $('.lyr>div',stage); if (l) l.style.transition = ''; })); face();
       $$('.lyr button',stage).forEach(b => b.onclick = () => { DJ.line = +b.dataset.i; sing(); }); $('[data-tg]',stage).onclick = () => { DJ.on = !DJ.on; Cat.mood(DJ.on ? 'mixing' : 'idle'); face(); }; $('[data-ch]',stage).onclick = () => ask();
-      $('[data-keep]',stage).onclick = () => { if (mine()) return go('star-' + w.id); const undo = Store.snapshot(), l = Find.links(w); if (about && !l.some(x => x[0] === about)) l.push([about,why.quote ? 'I wrote “' + why.quote + '”' : why.say,why.quote ? 'mine' : 'fact']); Store.add(w,l); Sky.sync(); refreshTotal(); Move.toNav('home',w.id,Move.box(cover)); face(); if (!reveal(w.id)) Toast(w.title + ' is in my universe',() => { undo(); Sky.sync(); refreshTotal(); if ($('[data-keep]',stage)) face(); }); };
+      $('[data-keep]',stage).onclick = () => { if (mine()) return go('star-' + w.id); const undo = Store.snapshot(), l = Find.links(w); if (about && !l.some(x => x[0] === about)) l.push([about,why.quote ? 'I wrote “' + why.quote + '”' : why.say,why.quote ? 'mine' : 'fact']); Store.add(w,l); const token = Discovery.record('accept',w.id,about || '',why); Sky.sync(); refreshTotal(); Move.toNav('home',w.id,Move.box(cover)); face(); if (!reveal(w.id)) Toast(w.title + ' is in my universe',() => { undo(); Patterns.undo(token); Sky.sync(); refreshTotal(); if ($('[data-keep]',stage)) face(); }); };
       const mu = $('[data-mute]',stage); if (mu) mu.onclick = () => { (Store.s.muted = Store.s.muted || []).push(why.quote); Store.save(); Move.leave(mu); Toast('That line will not be brought up again'); };
-      $('[data-later]',stage).onclick = () => { if (later()) Store.s.later = Store.s.later.filter(x => x.id !== w.id); else { Store.hold(w.id); Store.s.later.unshift({id:w.id,from:'dj'}); Move.toNav('collections',w.id,Move.box(cover)); } Store.save(); face(); };
-      $('[data-next]',stage).onclick = () => { DJ.skip.push(w.id); play((DJ.more || []).shift()); const y = $('[data-why2]',stage); y.innerHTML = `<span style="display:inline-flex;flex-wrap:wrap;gap:0 24px"><span>Passed on ${esc(w.title)}. Why?</span><button data-r="mood">Wrong mood</button><button data-r="taste">Not my taste</button><button data-r="known">Know it too well</button></span>`; Move.rise([y.firstChild],500); $$('button',y).forEach(b => { b.style.color = 'var(--t)'; b.onclick = () => { if (b.dataset.r !== 'known' && about) DJ.less[about] = (DJ.less[about] || 0)+(b.dataset.r === 'taste' ? 3 : 1.5); if (b.dataset.r === 'known') { Store.s.mix = Math.min(100,Store.s.mix+15); $('#mix',el).value = Store.s.mix; Store.save(); } Move.swap(y,b.dataset.r === 'known' ? 'Going a little further out next time.' : b.dataset.r === 'taste' ? 'Less like that one, then.' : 'Listening more closely to your words.'); }; }); };
+      $('[data-later]',stage).onclick = () => { if (later()) Store.s.later = Store.s.later.filter(x => x.id !== w.id); else { Store.hold(w.id); Store.s.later.unshift({id:w.id,from:'dj'}); Discovery.record('later',w.id,about || '',why); Move.toNav('collections',w.id,Move.box(cover)); } Store.save(); face(); };
+      $('[data-next]',stage).onclick = () => { DJ.skip.push(w.id); let token = mine() ? null : Discovery.record('skip',w.id,about || '',why); play((DJ.more || []).shift()); const y = $('[data-why2]',stage); y.innerHTML = `<span style="display:inline-flex;flex-wrap:wrap;gap:0 24px"><span>Passed on ${esc(w.title)}. Why?</span><button data-r="mood">Wrong mood</button><button data-r="taste">Not my taste</button><button data-r="known">Know it too well</button></span>`; Move.rise([y.firstChild],500); $$('button',y).forEach(b => { b.style.color = 'var(--t)'; b.onclick = () => { if (b.dataset.r !== 'known' && about) DJ.less[about] = (DJ.less[about] || 0)+(b.dataset.r === 'taste' ? 3 : 1.5); /* the reason replaces the skip, so one press is counted once. A mood or an old favourite says nothing against the song */
+        if (token) { Patterns.undo(token); token = null; if (b.dataset.r === 'taste') Discovery.record('dismiss',w.id,about || '',why); } if (b.dataset.r === 'known') { Store.s.mix = Math.min(100,Store.s.mix+15); $('#mix',el).value = Store.s.mix; Store.save(); } Move.swap(y,b.dataset.r === 'known' ? 'Going a little further out next time.' : b.dataset.r === 'taste' ? 'Less like that one, then.' : 'Listening more closely to your words.'); }; }); };
     };
     /* while a song plays, the cat is the way back: an empty line, ready for another moment */
     Cat.el.onclick = () => { if (DJ.playing) { DJ.said = ''; DJ.skip = []; ask(); if (!Sky.narrow()) $('#say',stage).focus({preventScroll:true}); } else $('form',stage).requestSubmit(); };

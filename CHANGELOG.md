@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed and why.
 
+## Recommendation engine, 17 December 2026
+
+- **Works that nothing led to before can be found**, when they share an idea with the user's notes or with a song's lyrics.
+- **Notes build a profile of interests** over time. It tells loving, hating, remembering and mentioning apart, in English and Chinese.
+- **Lyrics** of 12 songs that are free to use are read for their themes, as a first sample.
+- **R and P have parts**, and a missing part is left out instead of counted as zero.
+- **The third star is a surprise** that can be repeated, and Refresh draws again.
+- **The Personal DJ uses the same scoring and the same taste as Explore.** It no longer takes “I hate rain” as a wish for rain.
+- **The demo's own notes, stars and links no longer count as the visitor's taste.**
+- 12 songs and Romeo and Juliet were added to the shelf.
+
 ## Music from Apple Music and Spotify, 17 December 2026
 
 - **Chinese, Japanese and Korean songs get their covers.** The app only asked Apple Music in the United States, where 孫燕姿 is Yanzi Sun and many songs are missing. It now asks the shop that fits the title (`music.js`).
