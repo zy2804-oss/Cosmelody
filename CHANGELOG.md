@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed and why.
 
+## Introduction and guide cat, 18 December 2026
+
+- Added a skippable, replayable walkthrough using the live sky, Explore and My Notes. Visitors choose a song and decide whether to save a note.
+- Added a headphone-wearing tabby that peeks in from the edges, responds to pointer and keyboard input, and remembers its position and off setting.
+
 ## Cosmelody, and one name for one thing, 17 December 2026
 
 - **The app is called Cosmelody**, at the top left and in the browser tab. Its name is drawn: the first o is a ball of stars joined by lines (`artwork/cosmelody-mark.svg` is the tab icon). My Universe stays as the name of the map, which belongs to the person who fills it.

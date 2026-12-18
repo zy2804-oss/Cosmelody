@@ -13,7 +13,7 @@ def main():
     if not images or len(images) != catalog.count(":["):
         raise SystemExit("Unexpected artwork catalog format")
     paths = {"artwork/" + name for name in images}
-    for filename in ("index.html", "style.css", "sky.js", "cat.js"):
+    for filename in ("index.html", "style.css", "sky.js", "cat.js", "guide.js"):
         source = (project / filename).read_text(encoding="utf-8")
         paths.update(re.findall(r"""['"](artwork/[^'"]+\.(?:png|jpg|webp))['"]""", source))
 

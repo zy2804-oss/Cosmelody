@@ -32,6 +32,7 @@ const Store = (() => {
   /* someone who used the first demo keeps everything, and gets the three new stars */
   Object.values(S.custom || {}).forEach(w => { if (w.cat === 'Themes') { w.cat = 'Personal Stars'; w.kind = 'Personal star'; } if (w.cat === 'Personal Stars' && / I named$/.test(w.by)) { w.by = ''; w.genre = []; } });
   if (!S.v) { const n = seed(); S.v = 2; for (const id of ['anti','woods','sunset']) if (!S.stars[id]) { S.stars[id] = n.stars[id]; S.stars[id].at = Date.now(); } if (!S.links.some(l => l[0] === 'woods' && l[1] === 'anti')) S.links.push(['woods','anti','fact','The same singer']); }
+  if (location.hash?.startsWith('#star-fearless-') || Object.keys({...S.drafts,...S.stars}).some(id => id.startsWith('fearless-'))) NoteSongs.register();
   for (const id in S.more || {}) if (WORKS[id]) WORKS[id].more = typeof CaseStudy !== 'undefined' && Object.values(CaseStudy.nodes).includes(id) ? {...S.more[id],...WORKS[id].more} : {...WORKS[id].more,...S.more[id]};
   let timer;
   const write = () => { clearTimeout(timer); timer = 0; try { localStorage.setItem(KEY,JSON.stringify(S)); can = true; } catch { can = false; } return can; };

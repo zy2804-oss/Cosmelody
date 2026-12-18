@@ -63,8 +63,9 @@ const CaseStudy = (() => {
   /* The example on the first page: its words at the top left and its star on the map. Put away for now.
      Everything else about it stays. To bring it back, set this to true. */
   const featured = false;
-  const sky = () => !featured || Store.has(id('song')) ? [] : [{id:id('song'),p:[.32,.32,-.83]}];
-  return {nodes,edges,sources,key,id,around,sky,featured};
+  let touring = false;
+  const sky = () => (!featured && !touring && !Store.s.drafts?.[id('song')]?.note) || Store.has(id('song')) ? [] : [{id:id('song'),p:[.32,.32,-.83]}];
+  return {nodes,edges,sources,key,id,around,sky,featured,preview(on){touring=on;}};
 })();
 
 /* Browser history holds navigation only; journals remain in Store. */
@@ -168,4 +169,80 @@ const Browse = (() => {
     p.leave = () => Sky.offer([]);
   }
   return {keep,actions,starHTML,starMount,savedMount,exploreHTML,exploreMount};
+})();
+
+/* Stage only the existing note field. Store.write is the journal's synchronous
+   persistence boundary. A failed write must not leak into later autosaves. */
+const IntroNote = {
+  commit(id,original,text) {
+    if (!text.trim()) return 'Add a thought or choose Skip for now.';
+    const state = Store.s, saved = Store.has(id);
+    const table = saved ? state.stars : state.drafts || {};
+    const previous = table[id];
+    if ((previous?.note || '') !== original) {
+      return 'This note changed. Copy your text before reopening the star.';
+    }
+    const created = !saved && !state.drafts;
+    if (created) state.drafts = table;
+    // Keep live star objects intact for the existing note editor.
+    const row = table[id] ||= {};
+    const old = {note:row.note,noteAt:row.noteAt};
+    if (text !== original) Object.assign(row,{note:text,noteAt:Date.now()});
+    if (Store.write()) return '';
+    if (!previous) delete table[id];
+    else for (const field of Object.keys(old)) {
+      if (old[field] === undefined) delete row[field];
+      else row[field] = old[field];
+    }
+    if (created) delete state.drafts;
+    return 'Couldn’t save. Your text is still here. Try again.';
+  }
+};
+
+/* The original album cuts are available for the writing exercise and for
+   reopening its notes, independently of the visitor's saved stars. */
+const NoteSongs = (() => {
+  const tracks = [
+    ['fearless-belong','You Belong With Me'],
+    ['fearless-white-horse','White Horse'],
+    ['fearless-fifteen','Fifteen'],
+    ['fearless-hey-stephen','Hey Stephen'],
+    ['fearless-breathe','Breathe']
+  ];
+  function register() {
+    for (const [id,title] of tracks) WORKS[id] ||= {
+      id,title,by:'Taylor Swift',kind:'Song',cat:'Music',year:'2008',
+      genre:['Country pop'],tags:[],img:'',out:null,aka:'',
+      more:{Album:'Fearless',Version:'Original album (2008)',Language:'English'},
+      line:'A track from Taylor Swift’s 2008 album Fearless.'
+    };
+  }
+  function choices(source,visible) {
+    const from = Store.work(source), list = [], seen = new Set();
+    const add = (id,why) => {
+      const w = Store.work(id);
+      if (!w || w.kind!=='Song' || id===source || Store.has(id) || seen.has(id)) return;
+      seen.add(id); list.push({id,why,via:[]});
+    };
+    if (CaseStudy.key(source)==='song') {
+      register();
+      for (const [id] of tracks.slice(0,2)) add(id,'From Fearless, the same 2008 album as Love Story.');
+      add('cruel','Another song performed by Taylor Swift, from her 2019 album Lover.');
+      for (const [id] of tracks.slice(2)) add(id,'Also on the original 2008 album Fearless.');
+    } else {
+      for (const id of visible) add(id,'From your Explore results.');
+      if (from.by==='Taylor Swift') register();
+      for (const w of Object.values(WORKS)) {
+        if (w.by && w.by===(from.kind==='Person'?from.title:from.by)) add(w.id,'Also by '+w.by+'.');
+      }
+      if (list.length<3) for (const item of Discovery.order(source)) add(item.id,item.say || 'From your Explore results.');
+      for (const w of Object.values(WORKS)) {
+        const genre = from.genre?.find(g=>w.genre?.includes(g));
+        if (genre) add(w.id,'Also in '+genre+'.');
+        if (from.year && from.year===w.year) add(w.id,'From the same year as '+from.title+'.');
+      }
+    }
+    return list.slice(0,3);
+  }
+  return {register,choices};
 })();

@@ -3,17 +3,20 @@
 #help:hover{color:var(--t)}
 #guide{--ease:cubic-bezier(.45,0,.3,1)}
 .gcat{position:fixed;left:0;top:0;z-index:5;opacity:.72;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .5s var(--ease),opacity .5s var(--ease);will-change:transform}
-.gcat img{display:block;width:100%;height:100%;pointer-events:none;-webkit-touch-callout:none}
+/* Display the supplied square photograph at its original aspect ratio.
+   The soft silhouette also leaves the open space under the headband clear. */
+.gcat{isolation:isolate;filter:drop-shadow(0 0 5px #8bef9540)}
+.gcat::before{content:"";position:absolute;inset:-14% -26% -12%;background:radial-gradient(ellipse,#427f6b55,transparent 69%);pointer-events:none}
+.gcat img{position:absolute;inset:0 auto auto 50%;transform:translateX(-50%);width:auto;max-width:none;height:100%;aspect-ratio:1;pointer-events:none;-webkit-touch-callout:none;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1254 1254'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' fill='white' fill-rule='evenodd' d='M190 1254 Q212 1140 222 1052 Q224 998 261 945 Q300 811 331 724 L348 623 Q272 599 264 472 L272 386 L259 317 Q227 262 300 251 Q390 25 630 30 Q882 25 982 251 Q1049 255 1014 321 L1005 420 Q1037 595 927 618 L875 804 Q901 867 925 962 Q981 1014 1000 1107 L1089 1254 Z M304 326 L308 360 L375 323 Q346 107 425 169 L510 242 Q634 219 753 233 Q804 182 846 161 Q746 99 632 107 Q490 111 365 167 L310 262 Q329 288 304 326 Z M900 151 Q921 213 892 321 L954 357 L962 312 Q937 292 969 257 L933 189 Z M861 649 L912 630 L872 775 Z'/%3E%3C/svg%3E") center/contain no-repeat}
 .out .gcat{opacity:1}
 .gcat:focus-visible{outline-offset:-2px;border-radius:12px}
 .held .gcat{cursor:grabbing;transition:transform .09s linear,opacity .2s}
-/* away from an edge the photo has no table to stand on, so its lower end fades */
-.held .gcat img{-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
-.gsay{position:fixed;left:0;top:0;z-index:5;box-sizing:border-box;width:max-content;max-width:min(292px,calc(100vw - 24px));padding:15px 44px 9px 18px;border-radius:20px;background:#16211F;color:var(--t);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.gsay{position:fixed;left:0;top:0;z-index:5;box-sizing:border-box;width:max-content;max-width:min(292px,calc(100vw - 24px));padding:15px 44px 9px 18px;border-radius:18px;border:1px solid #95eab748;background:linear-gradient(145deg,#163330f7,#0a191cf7);box-shadow:0 10px 32px #0005,0 0 22px #70cdaa12;color:var(--t);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 .open .gsay{opacity:1;visibility:visible;transition:opacity .5s var(--ease)}
 .gsay p{margin:0;text-wrap:pretty}
 .gx{position:absolute;right:4px;top:4px;width:40px;height:40px;text-align:center;font-size:20px;color:var(--m)}
-.goff{font-size:13px;line-height:34px;color:var(--m)}
+.goff{font-size:13px;line-height:34px;color:#a4cbb8}
 .gx:hover,.goff:hover{color:var(--t)}
 .bye .gx,.bye .goff{display:none}
 .bye .gsay{padding:15px 18px}
@@ -22,3 +25,17 @@
 .booth .gcat,.booth .gsay{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 @media(max-width:899px){#help{margin-right:18px}}
 @media print{#guide{display:none}}
+
+
+/* The head and headset share one pivot. The shoulders stay behind the edge. */
+.gcat .kitten,.gcat .neck,.gcat .head,.gcat .chest{position:absolute;inset:0;display:block;pointer-events:none;transform-origin:50% 53%}
+.gcat .chest{clip-path:polygon(20% 38%,80% 38%,80% 51%,100% 82%,100% 100%,0 100%,0 82%,20% 51%);mask-image:linear-gradient(transparent 46%,black 51%);transition:transform .5s var(--ease)}
+.gcat .head{mask-image:radial-gradient(ellipse 85% 54% at 50% 6%,black 93%,transparent 100%)}
+.gcat .lids{position:absolute;height:100%;width:auto;left:50%;transform:translateX(-50%);opacity:0}
+.side-peek:not(.held) .chest{transform:rotate(calc(34deg * var(--inward)));mask-image:linear-gradient(transparent 40%,black 49%,black 76%,transparent 98%)}
+.side-peek:not(.held) .neck{transform:translateX(calc(1% * var(--inward)))}
+.gcat .neck{transition:transform .42s var(--ease)}
+.out:not(.held):not(.bye) .kitten{animation:cat-breathe 3.6s ease-in-out infinite}
+@keyframes cat-breathe{0%,100%{translate:0 0}50%{translate:0 -1.1%}}
+#guide .gcat:focus-visible{outline:none;filter:drop-shadow(0 0 2px #a7ffd6) drop-shadow(0 0 4px #76e7b978)}
+@media(prefers-reduced-motion:reduce){.gcat *{transition:none!important;animation:none!important}}
