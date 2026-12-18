@@ -9,6 +9,7 @@ const slug = c => c.toLowerCase().replace(/ /g,'-');
 const shape = w => w.cat === 'Personal Stars' ? [300,200] : w.cat === 'Games' || w.kind === 'Label' || w.kind === 'Radio' ? [300,169] : w.cat === 'Books' ? [184,278] : w.cat === 'Screen' ? [208,258] : [232,232];
 const coverImg = (id,style = '',cls = 'cover',alt = '') => `<img class="${cls}" data-cover="${esc(id)}" src="${esc(Store.cover(id))}" alt="${esc(alt)}" style="object-position:${Store.work(id).pos || '50% 50%'};${style}">`;
 const ext = (n,h,c = 'u') => /^https:\/\//.test(h) ? `<a class="${c}" href="${esc(h)}" target="_blank" rel="noopener">${esc(n)} ↗</a>` : '';
+const COPYRIGHT = (home = false) => `<${home ? 'div' : 'footer'} class="copyright${home ? ' home-copyright' : ''}"><p>© 2026 Cosmelody. Created by Korina Xiang, June Yang, Qilin Chen, and Yifei Zhu.</p><p>All rights reserved for original project content. Third-party music, artwork, images, and other materials belong to their respective copyright holders.</p></${home ? 'div' : 'footer'}>`;
 
 /* one set of line drawings, all on the same 24 square with the same stroke. They never stand in for a name: the words or a label say it */
 const SIGN = {pen:'M4 20h16M6 16l.8-3.2L16.6 3a1.9 1.9 0 0 1 2.7 2.7L9.4 15.4z',pencil:'M4 20l1-4.2L16.4 4.4a2 2 0 0 1 2.9 0l.3.3a2 2 0 0 1 0 2.9L8.2 19zM14.5 6.5l3 3',plus:'M12 5v14M5 12h14',link:'M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',spark:'M12 4l1.7 5.3L19 11l-5.3 1.7L12 18l-1.7-5.3L5 11l5.3-1.7zM19 3v4M21 5h-4',again:'M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6',renew:'M4 11a8 8 0 0 1 13.7-4.6L20 8.5M20 4v4.5h-4.5M20 13a8 8 0 0 1-13.7 4.6L4 15.5M4 20v-4.5h4.5',camera:'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z',bookmark:'M7 4h10v16l-5-4-5 4z',hidden:'M4 4l16 16M9.5 5.4A9.6 9.6 0 0 1 12 5c5 0 8.300 4.200 9.300 7-.4 1.100-1.200 2.500-2.500 3.800M6.200 7.400C4.400 8.700 3.200 10.600 2.700 12c1 2.800 4.300 7 9.300 7 1.700 0 3.200-.5 4.500-1.200'};
@@ -580,7 +581,9 @@ ${net === 'looking' ? '<p role="status" style="margin-top:14px;color:var(--glow)
 const viewOf = v => v === 'near' || v === 'cat' ? 'home' : v;
 const parse = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} const i = h.indexOf('-'), r = i < 0 ? {view:h,id:''} : {view:h.slice(0,i),id:h.slice(i+1)}, P = PAGES[viewOf(r.view)]; if (!P || (r.view === 'near' && !Store.has(r.id) && !CaseStudy.key(r.id)) || (r.view === 'cat' && !CATS.some(c => slug(c) === r.id)) || (P.ok && !P.ok(r))) return {view:'home',id:''}; return r; };
 function build(r) {
-  const P = PAGES[viewOf(r.view)], el = document.createElement('div'); el.className = 'page' + (P.scroll || (P.scrollNarrow && Sky.narrow()) ? ' scroll' : ''); el.innerHTML = P.html(r); $('#pages').append(el); const p = {el,P}; P.mount(p,r);
+  const P = PAGES[viewOf(r.view)], el = document.createElement('div'), html = P.html(r); el.className = 'page' + (P.scroll || (P.scrollNarrow && Sky.narrow()) ? ' scroll' : ''); el.innerHTML = P === PAGES.home ? html.replace('</footer>',COPYRIGHT(true) + '</footer>') : html;
+  if (P !== PAGES.home) ($('.side',el) || el).insertAdjacentHTML('beforeend',COPYRIGHT());
+  $('#pages').append(el); const p = {el,P}; P.mount(p,r);
   if (P.scrollNarrow && Sky.narrow()) { el.addEventListener('scroll',() => Sky.S.scroll = el.scrollTop,{passive:true}); el.addEventListener('click',e => { if (e.target === el || e.target.closest('.spot,[data-pic]') === e.target) Sky.tap(e.clientX,e.clientY); }); } return p;
 }
 function route() {
