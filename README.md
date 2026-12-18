@@ -137,16 +137,22 @@ There are three kinds of links. **Fact** can be checked. **My memory** was made 
 
 All of these answer the page directly and need no key (`facts.js`, and `Search` in `store.js`). TMDB, IGDB, Google Books, Spotify's own API and YouTube need keys, which must never be in this public repository. They would have to be added to `backend/`.
 
+## The introduction
+
+Choose **Let’s explore** to turn the map, select a star, open Explore and write a note. In the Love Story example, **Add my note** shows three songs in Explore. Choose **Open** on one of them, then find **My Notes** or use **Show me**. **Save & finish** saves the note locally. Skipping leaves the original note unchanged. Neither action adds the song or a connection.
+
+**Help → Replay introduction** starts the walkthrough again. The browser stores completion or dismissal in `my-universe-introduction-1`, separately from the cat settings.
+
 ## The guide cat
 
-A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. One and a half seconds after the last interaction it goes back. It is not on the Personal DJ page, where the same cat is the DJ.
+A cat waits at the edge of the screen with only its ears and headphones showing. Rest the pointer on a control for half a second, or reach it with the Tab key, and the cat slides out and says in one sentence what the control does. Three seconds after the last interaction it goes back. It is not on the Personal DJ page, where the same cat is the DJ.
 
 - Drag it to any of the four edges. With the keyboard, focus the cat and press Alt and an arrow key. While it waits it steps aside for small controls.
 - On a phone, tap it. Each tap explains the next thing on the page. Buttons still need only one tap.
-- **Turn off guide** says goodbye and stays off. **Help**, next to Add New Star, brings it back.
+- **Turn off guide** says goodbye and stays off. **Help → Show cat guide** brings it back.
 - It only reads the page. It stores whether the welcome was seen, whether it is off, and where it is docked, under `my-universe-guide-1`.
 
-The words for each control are the `TIPS` list at the top of `guide.js`. When a control is added or renamed, add or change its line there. The picture is `artwork/guide-cat.webp`.
+The words for each control are the `TIPS` list at the top of `guide.js`. When a control is added or renamed, add or change its line there. The picture is `artwork/guide-tabby.png`.
 
 ## Files
 
@@ -169,6 +175,7 @@ lyrics.js             words of songs that are free to use, with their sources
 music.js              covers, albums and links from Apple Music and Spotify
 han.js                reads traditional and simplified Chinese as one, for comparing
 case-study.js        the sourced Love Story graph and browsing without saving
+tour.js, tour.css     the optional first visit and replay
 guide.js, guide.css   the guide cat that explains controls
 connections.js        edits confirmed links and displays optional suggestions
 api-client.js         filters public fields and merges validated results with the local library

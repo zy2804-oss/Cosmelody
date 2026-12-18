@@ -2,12 +2,12 @@
    It only looks at the page. It never clicks, adds, searches or changes anything, and it keeps three facts:
    whether the welcome was seen, whether it is turned off, and where it is docked. */
 const Guide = (() => {
-  const DWELL = 500, REST = 1500, BYE = 2800, KEY = 'my-universe-guide-1', GAP = 12;
+  const DWELL = 500, REST = 3000, BYE = 2800, KEY = 'my-universe-guide-1', GAP = 12;
   const TOUCH = matchMedia('(hover: none)');
 
   const WELCOME = 'Hi! Hover a button or my ears for help. Drag me to any screen edge. You can turn me off anytime.';
   const WELCOME_TOUCH = 'Hi! Tap me for help. Drag me to any screen edge. You can turn me off anytime.';
-  const GOODBYE = 'Okay, I’ll curl up at the Personal DJ booth. See you there!';
+  const GOODBYE = "Okay, I'll curl up at the Personal DJ booth. See you there!";
   const SKY = 'Drag to turn your universe and see more stars.';
   const STAR = 'Choose a star to bring it closer.';
 
@@ -21,10 +21,10 @@ const Guide = (() => {
   };
   const TIPS = [
     ['[data-nav=home]', 'Go back to your map of stars.'],
-    ['[data-nav=collections]', 'Discover collections put together from what you have kept.'],
+    ['[data-nav=collections]', 'Discover themes connecting the things you have kept.'],
     ['[data-nav=archive]', 'Browse everything you have added to your universe.'],
     ['[data-nav=dj]', 'Share a mood and find a song to match.'],
-    ['#act', el => says(el) === 'Close' ? 'Close this page and go back.' : 'Look up a song or a book, or make a star for a memory like your first concert.'],
+    ['#act', el => says(el) === 'Close' ? 'Close this page and go back.' : 'Find something to add to your universe, or create your own star.'],
     ['[data-cat]', el => CATEGORY[el.dataset.cat]],
     ['[data-re]', 'Bring the whole map back to the middle.'],
     ['[data-pause]', el => says(el) === 'Play' ? 'Let your universe turn again.' : 'Stop your universe from turning.'],
@@ -95,7 +95,22 @@ const Guide = (() => {
   /* ---------------------------------------------------------------- the elements */
   const root = document.createElement('aside');
   root.id = 'guide'; root.setAttribute('aria-label','Guide');
-  root.innerHTML = `<button class="gcat" aria-label="Guide cat, show help" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowRight Alt+ArrowDown Alt+ArrowLeft"><img src="artwork/guide-cat.webp" alt="" draggable="false"></button>
+  root.innerHTML = `<button class="gcat" aria-label="Guide cat, show help" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowRight Alt+ArrowDown Alt+ArrowLeft"><span class="kitten" aria-hidden="true">
+  <span class="chest"><img src="artwork/guide-tabby.png" alt="" draggable="false"></span>
+  <span class="neck"><span class="head"><img src="artwork/guide-tabby.png" alt="" draggable="false">
+    <svg class="lids" viewBox="0 0 1254 1254" focusable="false">
+      <defs>
+        <linearGradient id="lid-fur" x2="0" y2="1"><stop stop-color="#50553c"/><stop offset=".56" stop-color="#848967"/><stop offset="1" stop-color="#a6ac87"/></linearGradient>
+        <filter id="lid-soft"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <g filter="url(#lid-soft)" fill="url(#lid-fur)">
+        <path d="M490 442 Q527 402 594 434 L613 508 Q533 541 490 479Z"/>
+        <path d="M691 435 Q753 402 800 441 L796 486 Q733 539 686 505Z"/>
+        <path d="M496 463 Q545 504 602 474 M692 475 Q747 504 797 461" stroke="#222617" stroke-width="13" fill="none"/>
+      </g>
+    </svg>
+  </span></span>
+</span></button>
 <div class="gsay"><p></p><button class="gx" aria-label="Close this tip">×</button><button class="goff">Turn off guide</button></div>
 <div class="sr" role="status" aria-live="polite"></div>`;
   document.body.append(root);
@@ -106,21 +121,28 @@ const Guide = (() => {
 
   /* ---------------------------------------------------------------- where the cat stands
      x and y are the middle of the cat. Its base always faces the edge, so the ears point into the screen */
-  const ANGLE = {bottom:0, left:90, top:180, right:-90};
+  // The side pose pivots at the shoulder. The ears lead on the way out.
+  function pose() {
+    const {w,h} = size();
+    if (flat()) return {span:w,depth:h,reach:h/2,angle:keep.edge==='top'?180:0};
+    const tilt = out ? 17 : 39, radians = tilt*Math.PI/180;
+    const span = w*Math.sin(radians)+h*Math.cos(radians);
+    return {span, depth:h*.64, reach:h*.42, angle:keep.edge==='left'?tilt:-tilt};
+  }
   let out = false, open = false, leaving = false, spot = 0, target = null;
   const flat = () => keep.edge === 'top' || keep.edge === 'bottom';
-  const size = () => { const h = innerWidth < 600 ? 102 : 128; return {h, w:Math.round(h*300/382), peek:Math.round(h*.31)}; };
+  const size = () => { const h = Math.round(Math.min(innerWidth < 600 ? 132 : 170,innerHeight*.34)); return {h, w:Math.round(h*.74), peek:Math.round(h*.285)}; };
   const length = () => flat() ? innerWidth : innerHeight;
   const clamp = (v,a,b) => Math.max(a,Math.min(Math.max(a,b),v));
   function box(c,depth) {
-    const {w} = size(), W = innerWidth, H = innerHeight, a = c-w/2, b = c+w/2;
+    const {span:w} = pose(), W = innerWidth, H = innerHeight, a = c-w/2, b = c+w/2;
     return {bottom:{left:a,right:b,top:H-depth,bottom:H}, top:{left:a,right:b,top:0,bottom:depth},
       left:{left:0,right:depth,top:a,bottom:b}, right:{left:W-depth,right:W,top:a,bottom:b}}[keep.edge];
   }
   const meet = (a,b,m = 0) => a.left < b.right+m && a.right > b.left-m && a.top < b.bottom+m && a.bottom > b.top-m;
   /* the nearest place along the edge that covers none of these boxes */
   function free(want,depth,boxes) {
-    const {w} = size(), lo = w/2+4, hi = length()-w/2-4, c = clamp(want,lo,hi), near = {top:b => b.top < depth, bottom:b => b.bottom > innerHeight-depth, left:b => b.left < depth, right:b => b.right > innerWidth-depth}[keep.edge], hits = boxes.filter(near);
+    const {span:w} = pose(), lo = w/2+4, hi = length()-w/2-4, c = clamp(want,lo,hi), near = {top:b => b.top < depth, bottom:b => b.bottom > innerHeight-depth, left:b => b.left < depth, right:b => b.right > innerWidth-depth}[keep.edge], hits = boxes.filter(near);
     const ok = v => v >= lo && v <= hi && !hits.some(b => meet(box(v,depth),b));
     if (ok(c)) return c;
     const tries = hits.flatMap(b => flat() ? [b.left-w/2-6,b.right+w/2+6] : [b.top-w/2-6,b.bottom+w/2+6]).filter(ok).sort((a,b) => Math.abs(a-c)-Math.abs(b-c));
@@ -133,14 +155,16 @@ const Guide = (() => {
     .filter(el => !root.contains(el) && !el.closest('.gone, .sr') && el.checkVisibility({visibilityProperty:true,opacityProperty:false}))
     .map(inked).filter(b => b.width > 4 && b.height > 4 && b.width < 460 && b.height < 80);
   function stand(quick) {
-    const {w,h,peek} = size(), want = keep.at*length(), inside = v => clamp(v,w/2+4,length()-w/2-4);
+    const {span:w,depth:h,reach,angle} = pose(), {peek} = size(), want = keep.at*length(), inside = v => clamp(v,w/2+4,length()-w/2-4);
     let depth = h, at = null;
     if (out) at = target ? free(spot || want,h,[target.getBoundingClientRect()]) : null;
-    else { const boxes = controls(); for (const part of [1,.7,.45,.25]) { depth = Math.round(peek*part); at = free(want,depth,boxes); if (at !== null) break; } /* a full row: show less of the ears */ }
+    else { const boxes = controls(); for (const part of [1,.7,.45,.25]) { depth = Math.round(peek*part*(flat()?1:.51)); at = free(want,depth,boxes); if (at !== null) break; } /* a full row: show less of the ears */ }
     spot = at ?? inside(out ? spot || want : want);
-    const inward = depth-h/2, W = innerWidth, H = innerHeight;
+    const inward = depth-reach, W = innerWidth, H = innerHeight;
     const [x,y] = {bottom:[spot,H-inward], top:[spot,inward], left:[inward,spot], right:[W-inward,spot]}[keep.edge];
-    place(x,y,ANGLE[keep.edge],quick);
+    root.classList.toggle('side-peek',!flat());
+    root.style.setProperty('--inward',keep.edge==='right' ? '-1' : '1');
+    place(x,y,angle,quick);
     root.classList.toggle('out',out);
     if (open) talk(quick);
   }
@@ -153,9 +177,9 @@ const Guide = (() => {
   }
   /* the bubble opens into the screen, and moves to another side when it would leave the screen or cover the control */
   function talk() {
-    const {h} = size(), me = box(spot,h), b = {w:bubble.offsetWidth,h:bubble.offsetHeight}, W = innerWidth, H = innerHeight, t = target && target.getBoundingClientRect();
+    const me = box(spot,pose().depth), b = {w:bubble.offsetWidth,h:bubble.offsetHeight}, W = innerWidth, H = innerHeight, t = target && target.getBoundingClientRect();
     const midX = (me.left+me.right)/2-b.w/2, midY = (me.top+me.bottom)/2-b.h/2;
-    const sides = {up:[midX,me.top-b.h-4], down:[midX,me.bottom+4], right:[me.right+4,midY], left:[me.left-b.w-4,midY]};
+    const sides = {up:[midX,me.top-b.h-10], down:[midX,me.bottom+10], right:[me.right+10,midY], left:[me.left-b.w-10,midY]};
     const order = {bottom:['up','right','left'], top:['down','right','left'], left:['right','up','down'], right:['left','up','down']}[keep.edge];
     let best = null;
     for (const side of order) {
@@ -175,31 +199,55 @@ const Guide = (() => {
   const let_go = why => { if (holding.delete(why) && out) settle(); };
   function tuck() {
     if (leaving || drag) return;
-    hush(); holding.delete('target'); out = open = false; target = null; by = '';
+    hush(); holding.delete('target'); out = open = false; target = null; by = ''; live.textContent = '';
     root.classList.remove('open'); stand();
   }
+  // Small one-shot gestures, timed independently from the guide's rest timer.
+  const head = cat.querySelector('.head'), lids = cat.querySelector('.lids');
+  let gesture, blink;
+  function react(kind) {
+    gesture?.cancel(); blink?.cancel();
+    if (Sky.still.matches || !head.animate) return;
+    const sign = keep.edge==='right' ? -1 : 1;
+    const poses = {
+      peek:[[0,0,0],[.23,-2,3],[.7,-1,-2],[1,0,0]],
+      listen:[[0,0,0],[.32,1,-6],[.76,0,-5],[1,0,0]],
+      nod:[[0,0,0],[.4,3,2],[1,0,0]],
+      bye:[[0,0,0],[.32,3,-4],[.7,2,-4],[1,0,0]]
+    };
+    const time = {peek:850,listen:1450,nod:500,bye:1750}[kind];
+    gesture = head.animate(poses[kind].map(([offset,y,angle]) => ({
+      offset,transform:'translateY('+y+'%) rotate('+angle*sign+'deg)',easing:'ease-in-out'
+    })),{duration:time});
+    const slow = kind==='bye';
+    blink = lids.animate([{opacity:0},{opacity:1,offset:.36},{opacity:1,offset:.55},{opacity:0}],
+      {duration:slow ? 570 : 186,delay:slow ? 460 : kind==='peek' ? 1080 : 190});
+  }
   function tell(text,from,how) {
-    if (leaving || keep.off || drag || booth()) return;
-    const fresh = words.textContent !== text;
+    if (root.hidden || leaving || keep.off || drag || booth()) return;
+    const fresh = words.textContent !== text, sliding = !out;
+    if (how !== 'keys') holding.delete('target');
+    if (how === 'keys' && root.contains(document.activeElement)) hold('focus');
     target = from || null; by = how; out = true;
     words.textContent = text;
     if (fresh && open && words.animate && !Sky.still.matches) words.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
     if (how !== 'mouse' && said !== text) { said = text; live.textContent = text; }
     open = true; stand(); root.classList.add('open');
+    if (sliding || fresh) react(sliding ? 'peek' : 'listen');
     /* reading time starts once the bubble is fully there */
-    hush(); if (!holding.size) rest = setTimeout(tuck,REST+(fresh ? 500 : 0));
+    hush(); if (!holding.size) rest = setTimeout(tuck,REST+(sliding && !Sky.still.matches ? 500 : 0));
   }
   const hello = how => { said = ''; tell(TOUCH.matches ? WELCOME_TOUCH : WELCOME,null,how); };
 
   /* ---------------------------------------------------------------- what starts a tip */
   let typed = 0, dead = null, tabbed = false, moved = {x:-99,y:-99}, shownSky = '';
-  const busy = () => performance.now()-typed < 2500 || !!document.querySelector('dialog[open], [role=dialog]:not([hidden]), [aria-modal=true]')
+  const busy = () => root.hidden || document.activeElement?.matches('textarea,input:not([type=range])') || performance.now()-typed < 2500 || !!document.querySelector('dialog[open], [role=dialog]:not([hidden]), [aria-modal=true]')
     || !!document.querySelector('.page:not(.gone) [data-editor]:not([hidden]) input') || !!(document.activeElement && document.activeElement.isContentEditable);
   const cancel = () => { clearTimeout(wait); wait = 0; };
-  function soon(text,el,how) { cancel(); wait = setTimeout(() => { if (!busy() && (!el || el.isConnected)) { if (el) holding.add('target'); tell(text(),el,how); } },DWELL); }
+  function soon(text,el,how) { cancel(); wait = setTimeout(() => { if (!busy() && (!el || el.isConnected)) { if (el && how === 'keys') holding.add('target'); tell(text(),el,how); } },DWELL); }
 
   addEventListener('pointerover',e => {
-    if (e.pointerType === 'touch' || keep.off || root.contains(e.target)) return;
+    if (root.hidden || e.pointerType === 'touch' || keep.off || root.contains(e.target) || holding.has('focus')) return;
     const el = control(e.target), was = control(e.relatedTarget);
     if (el && el === was) return;
     cancel(); if (by === 'mouse') let_go('target');
@@ -207,7 +255,7 @@ const Guide = (() => {
   },true);
   /* the sky is one canvas, so the pointer has to come to rest on it. Each of its two tips comes once per page, or the cat would never sit still */
   addEventListener('pointermove',e => {
-    if (e.pointerType === 'touch') return;
+    if (root.hidden || e.pointerType === 'touch' || holding.has('focus')) return;
     if (Math.hypot(e.clientX-moved.x,e.clientY-moved.y) < 3) return;
     moved = {x:e.clientX,y:e.clientY}; dead = null;
     if (e.target.id !== 'map' || keep.off) return;
@@ -220,11 +268,16 @@ const Guide = (() => {
   },true);
   /* pressing a control always does what it did before. The guide just stops explaining it */
   addEventListener('pointerdown',e => { tabbed = false; if (!root.contains(e.target)) { cancel(); dead = control(e.target); let_go('target'); } },true);
+  addEventListener('pointerout',e => {
+    const el = control(e.target);
+    if (el && el !== control(e.relatedTarget) || e.target.id === 'map') cancel();
+  },true);
   addEventListener('wheel',cancel,{capture:true,passive:true});
   addEventListener('input',() => { typed = performance.now(); cancel(); },true);
   addEventListener('keydown',e => { tabbed = e.key === 'Tab'; },true);
   addEventListener('focusin',e => {
-    if (root.contains(e.target) || keep.off) return;
+    if (root.hidden || root.contains(e.target) || keep.off) return;
+    if (e.target.matches('input,textarea,[contenteditable=true]')) { cancel(); tuck(); return; }
     if (by === 'keys') let_go('target'); if (!tabbed) return;
     const el = control(e.target); cancel();
     if (el && el !== help && tipFor(el)) soon(() => tipFor(el) || '',el,'keys');
@@ -233,12 +286,12 @@ const Guide = (() => {
   let scrolled = 0; addEventListener('scroll',() => { clearTimeout(scrolled); scrolled = setTimeout(() => { if (!out && !drag) stand(); },260); },{capture:true,passive:true});
   addEventListener('resize',() => { if (drag) return; spot = 0; stand(true); });
 
-  /* Escape closes the bubble. When it belongs to a tip opened with the mouse, the page still gets the key too */
+  /* Leave dialogs and active editors in charge of Escape. */
   addEventListener('keydown',e => {
-    if (e.key !== 'Escape' || !open || leaving || busy()) return;
+    if (e.key !== 'Escape' || !open || leaving || busy() || document.querySelector(':popover-open')) return;
     const inside = root.contains(document.activeElement), mine = inside || by === 'keys';
     if (!mine && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (mine) { e.preventDefault(); e.stopImmediatePropagation(); if (inside) focusCat(); holding.clear(); }
+    e.preventDefault(); e.stopImmediatePropagation(); if (inside) focusCat(); holding.clear();
     tuck();
   },true);
 
@@ -246,7 +299,7 @@ const Guide = (() => {
   let ears = 0, quiet = false;
   const focusCat = () => { quiet = true; cat.focus({preventScroll:true}); quiet = false; };
   for (const part of [cat,bubble]) {
-    part.addEventListener('pointerenter',e => { if (e.pointerType === 'touch') return; cancel(); hold('over'); if (part === cat && !open && !leaving) ears = setTimeout(() => { if (!open && !drag) hello('mouse'); },150); });
+    part.addEventListener('pointerenter',e => { if (e.pointerType === 'touch') return; cancel(); hold('over'); if (part === cat && !open && !leaving) ears = setTimeout(() => { if (!open && !drag) hello('mouse'); },DWELL); });
     part.addEventListener('pointerleave',e => { clearTimeout(ears); if (e.pointerType !== 'touch') let_go('over'); });
   }
   root.addEventListener('focusin',() => {
@@ -266,15 +319,17 @@ const Guide = (() => {
   cat.addEventListener('click',e => {
     if (dragged) { dragged = false; return; }
     if (leaving) return;
+    const already = open;
     e.detail && TOUCH.matches ? next() : hello(e.detail ? 'mouse' : 'keys');
+    if (already) react('listen');
   });
   bubble.querySelector('.gx').onclick = e => { const keys = !e.detail; holding.clear(); tuck(); if (keys) focusCat(); else e.currentTarget.blur(); };
   bubble.querySelector('.goff').onclick = e => {
     const keys = !e.detail; cancel(); keep.off = true; save();
     target = null; holding.clear(); words.textContent = GOODBYE; live.textContent = GOODBYE; leaving = true; hush();
-    root.classList.add('bye'); stand();
+    root.classList.add('bye'); stand(); react('bye');
     if (keys) help.focus(); else e.currentTarget.blur();
-    setTimeout(() => { root.classList.remove('open'); root.classList.add('off'); setTimeout(() => { leaving = out = open = false; root.classList.remove('bye'); stand(true); },520); },BYE);
+    setTimeout(() => { root.classList.remove('open'); root.classList.add('off'); setTimeout(() => { leaving = out = open = false; root.classList.remove('bye'); live.textContent = ''; stand(true); },520); },BYE);
   };
   help.onclick = e => {
     if (leaving) return;
@@ -287,6 +342,7 @@ const Guide = (() => {
   let drag = null, dragged = false;
   cat.addEventListener('pointerdown',e => {
     if (e.button || leaving) return;
+    holding.delete('focus');
     const b = cat.getBoundingClientRect();
     dragged = false; drag = {id:e.pointerId,x:e.clientX,y:e.clientY,dx:(b.left+b.right)/2-e.clientX,dy:(b.top+b.bottom)/2-e.clientY,on:false};
     hush(); try { cat.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
@@ -298,7 +354,7 @@ const Guide = (() => {
       /* taken by the ears, the cat is held where the hand is */
       const {h} = size(); clearTimeout(ears); cancel(); drag.on = true; out = true; open = false; target = null;
       drag.dx = clamp(drag.dx,-h*.3,h*.3); drag.dy = clamp(drag.dy,-h*.3,h*.3);
-      root.classList.remove('open'); root.classList.add('out','held');
+      gesture?.cancel(); blink?.cancel(); root.classList.remove('open'); root.classList.add('out','held');
     }
     drag.px = e.clientX+drag.dx; drag.py = e.clientY+drag.dy; place(drag.px,drag.py,0);
   });
@@ -309,12 +365,14 @@ const Guide = (() => {
     const x = clamp(d.px,0,innerWidth), y = clamp(d.py,0,innerHeight);
     const [edge] = Object.entries({left:x,right:innerWidth-x,top:y,bottom:innerHeight-y}).sort((a,b) => a[1]-b[1])[0];
     dock(edge,edge === 'left' || edge === 'right' ? y/innerHeight : x/innerWidth);
+    react('nod');
   }
   function dock(edge,at) { keep.edge = edge; keep.at = at; spot = 0; out = true; save(); stand(); settle(); }
   cat.addEventListener('pointerup',drop); cat.addEventListener('pointercancel',drop); cat.addEventListener('lostpointercapture',drop);
   cat.addEventListener('keydown',e => {
     const edge = {ArrowUp:'top',ArrowRight:'right',ArrowDown:'bottom',ArrowLeft:'left'}[e.key];
     if (!edge || !e.altKey || leaving) return;
+    hold('focus');
     e.preventDefault(); e.stopPropagation();
     dock(edge,(edge === 'left' || edge === 'right') === !flat() ? keep.at : .5); live.textContent = 'Docked at the ' + edge + ' edge.';
   });
@@ -322,14 +380,24 @@ const Guide = (() => {
   /* ---------------------------------------------------------------- the first visit */
   function visit() {
     const at = booth(), was = root.classList.contains('booth');
-    root.classList.toggle('booth',at); help.hidden = at;
+    root.classList.toggle('booth',at); help.hidden = false;
     if (at) { drag = null; holding.clear(); root.classList.remove('held'); tuck(); }
-    else if (was) { stand(true); setTimeout(greet,900); }
+    else if (was) { stand(true);  }
   }
-  function greet() { if (keep.seen || keep.off || out || drag || booth()) return; keep.seen = true; save(); hello('intro'); }
+
   root.classList.toggle('off',keep.off); visit(); stand(true);
   /* pages fill in as they load, so the waiting cat looks now and then whether it is in the way */
-  setInterval(() => { if (!out && !drag && !keep.off && !document.hidden) stand(); },1200);
-  setTimeout(greet,2200);
-  return {tipFor};
+  setInterval(() => { if (!root.hidden && !out && !drag && !keep.off && !document.hidden) stand(); },1200);
+  return {tipFor,
+    pause() {
+      cancel(); clearTimeout(ears); holding.clear(); tuck(); root.hidden = true;
+    },
+    resume(skipped) {
+      cancel(); holding.clear(); keep.seen = true; save(); root.hidden = false; stand(true);
+      if (!keep.off) {
+        cat.getBoundingClientRect();
+        tell(skipped ? WELCOME : 'Start with a song. See where it takes you.',null,'intro');
+      }
+    }
+  };
 })();

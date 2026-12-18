@@ -133,9 +133,10 @@ const Sky = (() => {
       restAt = setTimeout(() => { if (!drag && open()) tell(s ? null : lineAt(x,y,22),x,y); },240); return;
     }
     const x = e.clientX-drag.x, y = e.clientY-drag.y; if (!drag.moved && Math.hypot(x,y) < 6) return;
-    if (!drag.moved) hushLine(); drag.moved = true; S.hover = null; clearTimeout(hold); cam.yaw += x*.005; cam.pitch = Math.max(-1.3,Math.min(1.3,cam.pitch+y*.005)); spin = x*.005; drag.x = e.clientX; drag.y = e.clientY; calm = 1.2; cv.style.cursor = 'grabbing';
+    const before = [cam.yaw,cam.pitch]; if (!drag.moved) hushLine(); drag.moved = true; S.hover = null; clearTimeout(hold); cam.yaw += x*.005; cam.pitch = Math.max(-1.3,Math.min(1.3,cam.pitch+y*.005)); spin = x*.005; drag.x = e.clientX; drag.y = e.clientY; calm = 1.2; cv.style.cursor = 'grabbing';
+    if (before[0] !== cam.yaw || before[1] !== cam.pitch) drag.rotated = true;
   });
-  const up = e => { clearTimeout(hold); if (!drag) return; if (!drag.moved && e.type === 'pointerup') { const s = hit(drag.x,drag.y), l = !s && !S.peek && open() ? lineAt(drag.x,drag.y,e.pointerType === 'touch' ? 24 : 16) : null; if (l) tell(told && told.id === l.key && pin.fixed ? null : l,drag.x,drag.y,true); else hushLine(); if (!l) api.ontap && api.ontap(s ? s.id : null); } else if (S.focus && S.lock && !S.placed) { spin = 0; turn(at(S.focus)); } drag = null; cv.style.cursor = 'grab'; };
+  const up = e => { clearTimeout(hold); if (!drag) return; if (drag.rotated && e.type === 'pointerup') cv.dispatchEvent(new Event('skyrotated')); if (!drag.moved && e.type === 'pointerup') { const s = hit(drag.x,drag.y), l = !s && !S.peek && open() ? lineAt(drag.x,drag.y,e.pointerType === 'touch' ? 24 : 16) : null; if (l) tell(told && told.id === l.key && pin.fixed ? null : l,drag.x,drag.y,true); else hushLine(); if (!l) api.ontap && api.ontap(s ? s.id : null); } else if (S.focus && S.lock && !S.placed) { spin = 0; turn(at(S.focus)); } drag = null; cv.style.cursor = 'grab'; };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('pointerleave',() => { S.hover = null; if (!pin || !pin.fixed) hushLine(); });
   cv.addEventListener('wheel',e => { if (S.place !== 'home' && S.place !== 'cat') return; e.preventDefault(); hushLine(); api.zoom(S.zoom*Math.exp(-e.deltaY*.0012)); api.onzoom && api.onzoom(S.zoom); },{passive:false});
 
@@ -336,6 +337,7 @@ const Sky = (() => {
   const size = () => { W = innerWidth; H = innerHeight; D = Math.min(2,devicePixelRatio || 1); }; addEventListener('resize',size); size();
   let last = 0; function loop(ms) { requestAnimationFrame(loop); if (document.hidden) { last = ms; return; } const dt = Math.min(.05,(ms-last)/1000 || .016); last = ms; step(dt); const a = performance.now(); draw(); if (cam.a > .5) { cost = cost*.92+(performance.now()-a)*.08; thin = cost > 9 ? Math.min(4,thin+.04) : cost < 6 ? Math.max(1,thin-.01) : thin; } [...hooks].forEach(h => h(dt)); }
   return Object.assign(api,{
+    ready:() => introDone, moving:() => t < 1, nudge(){ goal = null; spin = 0; cam.yaw += .24; },
     S,cam,sync,go,offer,hushLine,lineAt,turn:id => turn(at(id)),still,ramp,narrow,hooks,
     start() { Object.assign(cam,PLACES[S.place]()); t = 1; if (goal) { cam.yaw = goal[0]; cam.pitch = goal[1]; } requestAnimationFrame(loop); },
     zoom(z) { S.zoom = Math.max(.6,Math.min(2.2,z)); },
