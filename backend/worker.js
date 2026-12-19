@@ -26,7 +26,7 @@ async function handle(request,env) {
   };
   const {pathname} = new URL(request.url);
   if (pathname === '/' && request.method === 'GET' && env.LOCAL_DEV !== '1')
-    return Response.redirect('https://zy2804-oss.github.io/My-Universe/',302);
+    return Response.redirect('https://zy2804-oss.github.io/Cosmelody/',302);
   if (pathname !== '/api/explore' && pathname !== '/api/connections') return respond(404,{error:'not_found'});
   if (!allowedOrigin(origin,env)) return respond(403,{error:'forbidden'});
   headers.set('access-control-allow-origin',origin);

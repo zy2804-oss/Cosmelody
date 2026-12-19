@@ -26,7 +26,7 @@ const idea = {
 };
 test('only this GitHub Pages project uses the production API, and loopback stays local', async () => {
   const urls = [];
-  for (const address of ['https://zy2804-oss.github.io/My-Universe/#explore-anti',
+  for (const address of ['https://zy2804-oss.github.io/Cosmelody/#explore-anti',
     'https://zy2804-oss.github.io/Other/', 'https://example.org/My-Universe/',
     'file:///My-Universe/index.html', 'http://localhost:8793/']) {
     const {Discovery} = app(async url => {
@@ -36,6 +36,10 @@ test('only this GitHub Pages project uses the production API, and loopback stays
     await Discovery.explore('anti');
   }
   assert.deepEqual(urls, ['https://my-universe-api-zy2804.kx2230.chatgpt.site/api/explore','http://localhost:8793/api/explore']);
+  const old = [];
+  const {Discovery:before} = app(async url => { old.push(url); return Response.json({items:[idea]}); },undefined,new URL('https://zy2804-oss.github.io/My-Universe/'));
+  await before.explore('anti');
+  assert.deepEqual(old, ['https://my-universe-api-zy2804.kx2230.chatgpt.site/api/explore']);
 });
 test('only the four public fields leave the browser, never custom edits or private stars', async () => {
   const calls = [];
