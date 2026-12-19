@@ -4,7 +4,7 @@ const Discovery = (() => {
   const origin = (() => {
     if (['127.0.0.1', 'localhost'].includes(location.hostname)) return location.origin;
     if (!configured || location.origin !== 'https://zy2804-oss.github.io' ||
-        !location.pathname.startsWith('/My-Universe/')) return '';
+        !['/Cosmelody/','/My-Universe/'].some(p => location.pathname.startsWith(p))) return '';
     try {
       const url = new URL(configured);
       return url.protocol === 'https:' && url.origin === configured ? url.origin : '';

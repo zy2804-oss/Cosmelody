@@ -10,7 +10,7 @@ if [[ -z "$node_path" ]]; then
   print '运行本项目需要 Node.js 22 或更高版本。'
   exit 1
 fi
-print 'Cosmelody · zy2804-oss/My-Universe'
+print 'Cosmelody · zy2804-oss/Cosmelody'
 print '请输入你的 OpenAI API 密钥。输入时不会显示，也不会保存到文件。'
 print '直接回车可使用本地模式。按 Control-C 可关闭服务。'
 IFS= read -rs 'key?OpenAI API key > '

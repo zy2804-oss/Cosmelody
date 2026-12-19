@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what changed and why.
 
+
+## 18 December 2026: the repository is called Cosmelody
+
+- **The repository is now `zy2804-oss/Cosmelody`**, and the live site moved to https://zy2804-oss.github.io/Cosmelody/. GitHub forwards the old repository address, but not the old site address.
+- **The AI service works at the new address.** The page still accepts the old path, so nothing breaks while links are updated.
+- **Saved stars and notes are kept.** What the browser stores keeps its old name, and the site is on the same origin, so nothing has to be added again.
+- The macOS launcher is now **Start Cosmelody.command**.
+
 ## Introduction and guide cat, 18 December 2026
 
 - Added a skippable, replayable walkthrough using the live sky, Explore and My Notes. Visitors choose a song and decide whether to save a note.
@@ -160,4 +168,4 @@ The last home page looked like a property map: white pins with labels, routes ov
 
 ![First version](docs/first-version.jpg)
 
-The first public version: a rotating sphere of artwork stars, Collections, Archive, and continuous transitions from a star to its page. [Open it](https://zy2804-oss.github.io/My-Universe/v1/).
+The first public version: a rotating sphere of artwork stars, Collections, Archive, and continuous transitions from a star to its page. [Open it](https://zy2804-oss.github.io/Cosmelody/v1/).

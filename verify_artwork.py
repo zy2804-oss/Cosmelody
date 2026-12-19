@@ -1,4 +1,4 @@
-"""Check the local artwork dependencies before publishing My Universe."""
+"""Check the local artwork dependencies before publishing Cosmelody."""
 
 import json
 import re

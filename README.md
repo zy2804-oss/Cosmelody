@@ -1,8 +1,8 @@
 # Cosmelody
 
-Cosmelody was called my universe until 17 December 2026. The repository, the web address and what browsers store keep the old name, so that links and saved stars go on working. My Universe is now only the name of the page with the map.
+Cosmelody was called my universe until 17 December 2026. On 18 December 2026 the repository and the web address were renamed to Cosmelody. What browsers store keeps the old name, so saved stars and notes go on working. My Universe is now only the name of the page with the map.
 
-[Cosmelody on GitHub Pages](https://zy2804-oss.github.io/My-Universe/)
+[Cosmelody on GitHub Pages](https://zy2804-oss.github.io/Cosmelody/)
 
 ![Home](docs/home.jpg)
 
@@ -10,7 +10,7 @@ Explore music, films, books, people, games and personal memories on a star map.
 
 ## OpenAI production access
 
-GitHub Pages serves the frontend from `zy2804-oss/My-Universe`. The [Sites API](https://my-universe-api-zy2804.kx2230.chatgpt.site) calls the OpenAI Responses API with `gpt-5.4-nano`. Visitors use the owner's API project and do not enter their own keys.
+GitHub Pages serves the frontend from `zy2804-oss/Cosmelody`. The [Sites API](https://my-universe-api-zy2804.kx2230.chatgpt.site) calls the OpenAI Responses API with `gpt-5.4-nano`. Visitors use the owner's API project and do not enter their own keys.
 
 | Setting | Value |
 | --- | --- |
@@ -67,7 +67,7 @@ Every number is a first guess and can be changed in `Signals.CONFIG` and `Rankin
 
 Use Node.js 22 or newer. Run `node backend/local.mjs` from the repository root and open [Cosmelody](http://127.0.0.1:8793/). The server serves only the app, artwork and API routes. No installation or build is required.
 
-On macOS, double-click **Start My Universe.command**. Enter an OpenAI key at the hidden prompt for that session or press Return for local mode. Stop the server with Control-C.
+On macOS, double-click **Start Cosmelody.command**. Enter an OpenAI key at the hidden prompt for that session or press Return for local mode. Stop the server with Control-C.
 
 For an unattended start, set `OPENAI_API_KEY` in the server environment or an untracked, owner-only `.env` based on `.env.example`. Use `OPENAI_MODEL` to select a different model. Local usage counters reset on restart.
 
@@ -200,7 +200,7 @@ verify_artwork.py     checks that the pictures are there
 
 The current version uses browser storage under `my-universe-demo-1`. The [previous version](v1/index.html) uses `my-universe-v1`. Open it in the original browser on the same origin to see earlier entries. Journals are stored separately. Clearing site data removes local notes.
 
-The [live site](https://zy2804-oss.github.io/My-Universe/) is published from this repository with GitHub Pages. Every push to `main` updates it within a minute or two. Work on your own branch to try something without changing the live site.
+The [live site](https://zy2804-oss.github.io/Cosmelody/) is published from this repository with GitHub Pages. Every push to `main` updates it within a minute or two. Work on your own branch to try something without changing the live site.
 
 After editing a `.js` or `.css` file, raise the number after `?v=` in `index.html`, so browsers load the new file.
 
